@@ -25,6 +25,16 @@ enum Borrador {
 
         var admin: [Resto] = []
         for r in restos {
+            if !r.tcc.isEmpty {
+                // Permisos de privacidad: los del usuario con tccutil; los del sistema, además, como administrador.
+                var ok = true
+                for id in r.tcc where Buscador.ejecutar("/usr/bin/tccutil", ["reset", "All", id]).0 != 0 { ok = false }
+                Log.write("tccutil reset All \(r.tcc.joined(separator: " ")): \(ok ? "ok" : "con errores")")
+                if r.requiereAdmin { admin.append(r) }
+                else if ok { res.movidos.append(r) }
+                else { res.fallos.append((r, "tccutil no pudo restablecer los permisos")) }
+                continue
+            }
             if r.recibo != nil || r.requiereAdmin { admin.append(r); continue }
             do {
                 try fm.trashItem(at: r.url, resultingItemURL: nil)
@@ -40,6 +50,10 @@ enum Borrador {
             }
         }
         if !admin.isEmpty { comoAdministrador(admin, &res) }
+        // Que macOS olvide las preferencias que tenía en memoria (si no, la app podría volver a escribirlas).
+        if res.movidos.contains(where: { $0.categoria == .preferencias }) {
+            Buscador.ejecutar("/usr/bin/killall", ["-u", NSUserName(), "cfprefsd"])
+        }
         return res
     }
 
@@ -79,7 +93,10 @@ enum Borrador {
             if let svc = r.servicio, svc.sistema {
                 s += "/bin/launchctl bootout system \(q(r.url.path)) >/dev/null 2>&1\n"
             }
-            if let id = r.recibo {
+            if !r.tcc.isEmpty {
+                for id in r.tcc { s += "/usr/bin/tccutil reset All \(q(id)) >/dev/null 2>&1\n" }
+                s += "printf 'OK\\t%s\\n' \(q(r.id))\n"
+            } else if let id = r.recibo {
                 s += "if /usr/sbin/pkgutil --forget \(q(id)) >/dev/null 2>&1; then printf 'OK\\t%s\\n' \(q(r.id)); else printf 'FALLO\\t%s\\tpkgutil no pudo olvidar el recibo\\n' \(q(r.id)); fi\n"
             } else {
                 s += "mover \(q(r.url.path))\n"

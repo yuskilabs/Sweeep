@@ -19,7 +19,15 @@ enum Confianza: Int, Comparable {
 // MARK: - Tipo de resto (para agrupar en la lista)
 
 enum Categoria: Int, CaseIterable, Comparable {
-    case app, arranque, contenedores, soporte, preferencias, caches, estado, web, registros, extensiones, paquete, otros
+    case app, arranque, comandos, contenedores, soporte, preferencias, permisos, icloud, caches, estado, web, registros, extensiones, paquete, otros
+
+    /// Lo que se borra al restablecer (datos y ajustes, no la app ni lo que instaló).
+    var esDato: Bool {
+        switch self {
+        case .contenedores, .soporte, .preferencias, .permisos, .icloud, .caches, .estado, .web, .registros: return true
+        default: return false
+        }
+    }
 
     static func < (a: Categoria, b: Categoria) -> Bool { a.rawValue < b.rawValue }
 
@@ -27,6 +35,9 @@ enum Categoria: Int, CaseIterable, Comparable {
         switch self {
         case .app: return "Aplicación"
         case .arranque: return "Agentes y servicios de arranque"
+        case .comandos: return "Comandos de terminal"
+        case .permisos: return "Permisos de privacidad"
+        case .icloud: return "Datos en iCloud"
         case .contenedores: return "Contenedores"
         case .soporte: return "Datos de la app"
         case .preferencias: return "Preferencias"
@@ -44,6 +55,9 @@ enum Categoria: Int, CaseIterable, Comparable {
         switch self {
         case .app: return "app"
         case .arranque: return "power"
+        case .comandos: return "terminal"
+        case .permisos: return "hand.raised"
+        case .icloud: return "icloud"
         case .contenedores: return "shippingbox"
         case .soporte: return "folder"
         case .preferencias: return "slider.horizontal.3"
@@ -77,6 +91,13 @@ struct Resto: Identifiable, Hashable {
     var servicio: ServicioArranque?
     var recibo: String?          // identificador de paquete: se borra con pkgutil --forget
     var dueno: String?           // en los huérfanos: identificador al que pertenece
+    var titulo: String?          // nombre que se muestra si no es un archivo
+    var detalle: String?         // segunda línea si no es un archivo
+    var tcc: [String] = []       // Bundle IDs cuyos permisos de privacidad se restablecen con tccutil
+    var aviso: String?           // si hay aviso, no se marca por defecto
+
+    var marcadoPorDefecto: Bool { !compartido && aviso == nil }
+    var esArchivo: Bool { recibo == nil && tcc.isEmpty }
 }
 
 // MARK: - Una app instalada

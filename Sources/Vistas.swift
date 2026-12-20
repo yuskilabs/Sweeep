@@ -19,6 +19,18 @@ struct ContentView: View {
                 }
             }
             .frame(minWidth: 560)
+            .navigationTitle("")
+            .toolbar {
+                ToolbarItem(placement: .navigation) {
+                    HStack(spacing: 9) {
+                        Image(nsImage: NSApp.applicationIconImage)
+                            .resizable()
+                            .frame(width: 30, height: 30)
+                        Text("SinRastro")
+                            .font(.system(size: 20, weight: .bold, design: .rounded))
+                    }
+                }
+            }
         }
         .onDrop(of: [UTType.fileURL], isTargeted: nil) { providers in
             store.recibirArrastre(providers)
@@ -144,10 +156,10 @@ struct DetalleApp: View {
                     ProgressView("Buscando restos…")
                     Spacer()
                 } else {
-                    ListaRestos(restos: store.restos, marcados: $store.marcados, porDueno: false)
+                    ListaRestos(restos: store.restosVisibles, marcados: $store.marcados, porDueno: false)
                 }
                 Divider()
-                BarraAccion(restos: store.restos, marcados: $store.marcados, modo: .apps)
+                BarraAccion(restos: store.restosVisibles, marcados: $store.marcados, modo: .apps)
             }
         } else {
             Bienvenida()
@@ -173,15 +185,37 @@ struct Cabecera: View {
                 }
             }
             Spacer()
-            Button { NSWorkspace.shared.activateFileViewerSelecting([app.url]) } label: {
-                Label("Mostrar", systemImage: "magnifyingglass")
+            VStack(alignment: .trailing, spacing: 8) {
+                Picker("", selection: $store.accion) {
+                    ForEach(Store.Accion.allCases) { a in Text(a.rawValue).tag(a) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 230)
+                HStack(spacing: 8) {
+                    Button { NSWorkspace.shared.activateFileViewerSelecting([app.url]) } label: {
+                        Label("Mostrar", systemImage: "magnifyingglass")
+                    }
+                    Button { store.reanalizar() } label: {
+                        Label("Volver a buscar", systemImage: "arrow.clockwise")
+                    }
+                    .disabled(store.analizando)
+                }
+                .controlSize(.small)
             }
-            Button { store.reanalizar() } label: {
-                Label("Volver a buscar", systemImage: "arrow.clockwise")
-            }
-            .disabled(store.analizando)
         }
         .padding(16)
+        if store.accion == .restablecer {
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.counterclockwise.circle.fill").foregroundColor(Color.turquesa)
+                Text("Restablecer borra sus datos y ajustes. La app se queda instalada y se abrirá como recién instalada.")
+                    .font(.callout)
+                Spacer()
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(Color.turquesa.opacity(0.10))
+        }
     }
 }
 
@@ -279,17 +313,28 @@ struct FilaResto: View {
             Toggle("", isOn: $marcado)
                 .labelsHidden()
                 .toggleStyle(.checkbox)
-            Image(nsImage: NSWorkspace.shared.icon(forFile: resto.url.path))
-                .resizable()
-                .frame(width: 18, height: 18)
+            if resto.esArchivo {
+                Image(nsImage: NSWorkspace.shared.icon(forFile: resto.url.path))
+                    .resizable()
+                    .frame(width: 18, height: 18)
+            } else {
+                Image(systemName: resto.categoria.icono)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 18, height: 18)
+            }
             VStack(alignment: .leading, spacing: 2) {
-                Text(resto.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
-                Text(Formato.ruta(resto.url.deletingLastPathComponent()))
+                Text(resto.titulo ?? resto.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
+                Text(resto.detalle ?? Formato.ruta(resto.url.deletingLastPathComponent()))
                     .font(.caption).foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.middle)
                 Text(resto.motivo)
                     .font(.caption2).foregroundStyle(.secondary)
                     .lineLimit(1)
+                if let aviso = resto.aviso {
+                    Label(aviso, systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption2)
+                        .foregroundColor(.orange)
+                }
             }
             Spacer(minLength: 8)
             if resto.requiereAdmin {
@@ -298,7 +343,7 @@ struct FilaResto: View {
                     .help("Es del sistema: hará falta tu contraseña")
             }
             Insignia(confianza: resto.confianza, compartido: resto.compartido)
-            Text(resto.recibo != nil ? "" : Formato.tamano(resto.tamano))
+            Text(resto.esArchivo ? Formato.tamano(resto.tamano) : "")
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
                 .frame(width: 78, alignment: .trailing)
@@ -307,7 +352,7 @@ struct FilaResto: View {
             }
             .buttonStyle(.borderless)
             .help("Mostrar en el Finder")
-            .disabled(resto.recibo != nil)
+            .disabled(!resto.esArchivo)
         }
         .padding(.vertical, 2)
     }
@@ -345,25 +390,78 @@ struct BarraAccion: View {
     var body: some View {
         let sel = restos.filter { marcados.contains($0.id) }
         let total = sel.reduce(Int64(0)) { $0 + $1.tamano }
-        return HStack(spacing: 10) {
-            Button("Marcar todo") { marcados = Set(restos.map(\.id)) }
-                .disabled(restos.isEmpty)
-            Button("Desmarcar todo") { marcados = [] }
-                .disabled(marcados.isEmpty)
+        let restablecer = modo == .apps && store.accion == .restablecer
+        return HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                Button("Marcar todo") { marcados.formUnion(restos.map(\.id)) }
+                    .disabled(restos.isEmpty)
+                Button("Desmarcar todo") { marcados.subtract(restos.map(\.id)) }
+                    .disabled(sel.isEmpty)
+            }
+            .buttonStyle(.borderless)
+            .font(.callout)
+
             Spacer()
+
             if store.borrando { ProgressView().controlSize(.small) }
-            Text("\(sel.count) de \(restos.count) · \(Formato.tamano(total))")
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
+
+            HStack(spacing: 18) {
+                VStack(alignment: .trailing, spacing: 0) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text("\(sel.count)")
+                            .font(.system(size: 28, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                        Text("de \(restos.count)")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                    Text(sel.count == 1 ? "elemento" : "elementos")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Rectangle()
+                    .fill(Color.secondary.opacity(0.25))
+                    .frame(width: 1, height: 38)
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text(Formato.tamano(total))
+                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(LinearGradient(colors: [Color.turquesa, Color.turquesa.opacity(0.7)],
+                                                        startPoint: .top, endPoint: .bottom))
+                    Text("a liberar")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 8)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color.turquesa.opacity(0.10))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(Color.turquesa.opacity(0.35), lineWidth: 1)
+            )
+
             Button(role: .destructive) { store.pedirConfirmacion(modo) } label: {
-                Label("Mover a la Papelera", systemImage: "trash")
+                Label(restablecer ? "Restablecer" : "Mover a la Papelera",
+                      systemImage: restablecer ? "arrow.counterclockwise" : "trash")
+                    .padding(.horizontal, 4)
             }
             .buttonStyle(.borderedProminent)
-            .tint(.red)
+            .controlSize(.large)
+            .tint(restablecer ? Color.turquesa : .red)
             .disabled(sel.isEmpty || store.borrando || store.analizando || store.buscandoHuerfanos)
         }
-        .padding(12)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
     }
+}
+
+extension Color {
+    /// El turquesa del icono.
+    static let turquesa = Color(red: 0.22, green: 0.82, blue: 0.72)
 }
 
 // MARK: - Huérfanos

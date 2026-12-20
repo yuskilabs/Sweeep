@@ -8,10 +8,14 @@ Desinstalador sencillo para macOS. Borra una app y **todos** sus restos: contene
 
 - **Lee la huella de la app.** Saca el Bundle ID del Info.plist, el Team ID y los App Groups de su firma, y los identificadores de lo que lleva dentro (apps auxiliares, extensiones, servicios XPC, LoginItems y plists de launchd).
 - **Busca en toda la Librería**, la tuya y la del sistema: Application Support, Caches, Preferences (también ByHost), Containers, Group Containers, Saved Application State, HTTPStorages, WebKit, Cookies, Logs e informes de fallos, LaunchAgents, LaunchDaemons, PrivilegedHelperTools, extensiones y complementos, y las carpetas temporales de `/private/var/folders`.
+- **Permisos de privacidad** (cámara, micrófono, Acceso total al disco…): los restablece con `tccutil`.
+- **Enlaces de terminal** que apuntan dentro de la app (como `code` o `subl`) y **carpetas de iCloud Drive** de la app (estas no se marcan por defecto, porque se borran en todos tus dispositivos).
 - **Recibos de paquetes.** Si la app se instaló con un .pkg, lista los archivos que puso el instalador y borra el recibo (`pkgutil --forget`).
 - **Agentes de arranque.** Los detiene con `launchctl bootout` antes de borrar su plist.
 - **Niveles de confianza**: *Seguro* (coincide el Bundle ID o un grupo de la app), *Probable* (mismo nombre o fabricante) y *Dudoso* (nombre parecido). Todos van marcados, salvo lo **compartido** con otra app instalada del mismo fabricante.
 - **Nunca borra nada del todo**: todo va a la Papelera. Lo que es del sistema se mueve con una sola petición de contraseña.
+- **Restablecer**: borra solo los datos y ajustes; la app se queda instalada como recién instalada.
+- **Menú contextual del Finder**: clic derecho sobre una app › Servicios (o Acciones rápidas) › «Desinstalar con SinRastro» o «Restablecer con SinRastro».
 - **Restos huérfanos**: busca archivos con el identificador de apps que ya no están instaladas.
 - **Historial** de lo que se ha movido a la Papelera.
 - Puedes arrastrar una app a la ventana o al icono del Dock.

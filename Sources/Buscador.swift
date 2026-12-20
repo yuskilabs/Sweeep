@@ -43,6 +43,11 @@ enum Buscador {
         add(L + "Logs", .registros, dentro: true)
         add(L + "Logs/DiagnosticReports", .registros, informes: true)
         add(L + "LaunchAgents", .arranque, arranque: true)
+        add(L + "Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.ApplicationRecentDocuments", .estado)
+        add(L + "Caches/com.apple.nsurlsessiond/Downloads", .caches)
+        add(L + "Caches/com.apple.helpd/Generated", .caches)
+        add(L + "Scripts/Applications", .soporte)
+        add(L + "Audio/Presets", .soporte)
         for e in extensiones { add(L + e, .extensiones) }
         // Sistema
         add("/Library/Application Support", .soporte, dentro: true)
@@ -54,6 +59,10 @@ enum Buscador {
         add("/Library/LaunchDaemons", .arranque, arranque: true, sistema: true)
         add("/Library/PrivilegedHelperTools", .arranque)
         add("/Library/Extensions", .extensiones)
+        add("/Library/Frameworks", .extensiones)
+        add("/Library/Audio/MIDI Drivers", .extensiones)
+        add("/Library/Printers", .extensiones)
+        add("/Users/Shared", .soporte)
         for e in extensiones { add("/Library/" + e, .extensiones) }
         // Cachés y temporales del usuario en /private/var/folders
         for c in [Int32(_CS_DARWIN_USER_CACHE_DIR), Int32(_CS_DARWIN_USER_TEMP_DIR)] {
@@ -121,6 +130,9 @@ enum Buscador {
         }
 
         for r in recibos(h, oh, ruta: app.url.path) { add(r) }
+        for r in comandos(app) { add(r) }
+        for r in icloud(h) { add(r) }
+        if let r = permisos(h) { add(r) }
 
         return terminar(Array(res.values))
     }
@@ -132,7 +144,7 @@ enum Buscador {
         var res: [Resto] = []
         for var r in orden {
             if carpetas.contains(where: { r.id.hasPrefix($0 + "/") }) { continue }
-            if r.recibo == nil {
+            if r.esArchivo {
                 if esCarpeta(r.url) { carpetas.append(r.id) }
                 r.tamano = tamano(r.url)
                 r.requiereAdmin = requiereAdmin(r.url)
@@ -185,6 +197,90 @@ enum Buscador {
             }
         }
         return res
+    }
+
+    // MARK: - Enlaces de terminal (code, subl…) que apuntan dentro de la app
+
+    static func comandos(_ app: AppInfo) -> [Resto] {
+        var res: [Resto] = []
+        let dirs = ["/usr/local/bin", "/opt/homebrew/bin", home + "/bin", home + "/.local/bin"]
+        let ruta = app.url.resolvingSymlinksInPath().path
+        for d in dirs {
+            for u in contenido(URL(fileURLWithPath: d)) {
+                guard let destino = try? fm.destinationOfSymbolicLink(atPath: u.path) else { continue }
+                let abs = destino.hasPrefix("/") ? destino : URL(fileURLWithPath: d).appendingPathComponent(destino).standardizedFileURL.path
+                let real = URL(fileURLWithPath: abs).resolvingSymlinksInPath().path
+                if abs.hasPrefix(app.url.path + "/") || real.hasPrefix(ruta + "/") {
+                    var r = Resto(url: u, categoria: .comandos, confianza: .seguro, motivo: "Enlace de terminal a la app")
+                    r.detalle = "\(Formato.ruta(u.deletingLastPathComponent())) → \(Formato.ruta(URL(fileURLWithPath: abs)))"
+                    res.append(r)
+                }
+            }
+        }
+        return res
+    }
+
+    // MARK: - Datos de la app en iCloud Drive (~/Library/Mobile Documents)
+
+    static func icloud(_ h: Huella) -> [Resto] {
+        var res: [Resto] = []
+        for u in contenido(URL(fileURLWithPath: home + "/Library/Mobile Documents")) {
+            var id = u.lastPathComponent.replacingOccurrences(of: "~", with: ".").lowercased()
+            if id.hasPrefix("icloud.") { id = String(id.dropFirst(7)) }
+            if let t = h.team, id.hasPrefix(t + ".") { id = String(id.dropFirst(t.count + 1)) }
+            guard !id.hasPrefix("com.apple") else { continue }
+            if h.ids.contains(where: { id == $0 || id.hasPrefix($0 + ".") }) || h.grupos.contains(id) {
+                var r = Resto(url: u, categoria: .icloud, confianza: .seguro, motivo: "Carpeta de iCloud Drive de la app")
+                r.aviso = "Se borra de iCloud en todos tus dispositivos"
+                res.append(r)
+            }
+        }
+        return res
+    }
+
+    // MARK: - Permisos de privacidad (TCC): cámara, micrófono, accesos…
+
+    static let nombresTCC: [String: String] = [
+        "Camera": "Cámara", "Microphone": "Micrófono", "ScreenCapture": "Grabación de pantalla",
+        "Accessibility": "Accesibilidad", "SystemPolicyAllFiles": "Acceso total al disco",
+        "ListenEvent": "Monitorización de entrada", "PostEvent": "Control del ordenador",
+        "AppleEvents": "Automatización", "SystemPolicyDocumentsFolder": "Documentos",
+        "SystemPolicyDownloadsFolder": "Descargas", "SystemPolicyDesktopFolder": "Escritorio",
+        "SystemPolicyNetworkVolumes": "Volúmenes de red", "SystemPolicyRemovableVolumes": "Volúmenes extraíbles",
+        "SystemPolicyAppBundles": "Gestión de apps", "SystemPolicyAppData": "Datos de otras apps",
+        "Photos": "Fotos", "AddressBook": "Contactos", "Calendar": "Calendarios", "Reminders": "Recordatorios",
+        "BluetoothAlways": "Bluetooth", "MediaLibrary": "Música y multimedia", "SpeechRecognition": "Reconocimiento de voz",
+        "DeveloperTool": "Herramientas de desarrollo", "FileProviderDomain": "Proveedores de archivos",
+        "LiverpoolLocal": "Red local", "UserTracking": "Seguimiento", "Willow": "Casa", "FocusStatus": "Concentración",
+    ]
+
+    static func permisos(_ h: Huella) -> Resto? {
+        let seguros = ([h.app.bundleID] + h.app.idsInternos)
+            .filter { !$0.isEmpty && $0.allSatisfy { $0.isLetter || $0.isNumber || ".-_".contains($0) } }
+        guard !seguros.isEmpty else { return nil }
+        let lista = seguros.map { "'\($0.lowercased())'" }.joined(separator: ",")
+        let sql = "select distinct service from access where lower(client) in (\(lista));"
+        func consultar(_ db: String) -> [String] {
+            guard fm.fileExists(atPath: db) else { return [] }
+            let (c, out) = ejecutar("/usr/bin/sqlite3", ["-readonly", db, sql])
+            guard c == 0 else { return [] }
+            return out.split(separator: "\n").map(String.init).filter { !$0.isEmpty }
+        }
+        let usuario = consultar(home + "/Library/Application Support/com.apple.TCC/TCC.db")
+        let sistema = consultar("/Library/Application Support/com.apple.TCC/TCC.db")
+        let servicios = Array(Set(usuario + sistema)).sorted()
+        guard !servicios.isEmpty else { return nil }
+        let nombres = servicios.map { s -> String in
+            let k = s.hasPrefix("kTCCService") ? String(s.dropFirst("kTCCService".count)) : s
+            return nombresTCC[k] ?? k
+        }
+        var r = Resto(url: URL(fileURLWithPath: "/private/var/db/tcc/" + h.app.bundleID), categoria: .permisos,
+                      confianza: .seguro, motivo: "Se restablecen con tccutil (macOS volverá a preguntar)")
+        r.titulo = "Permisos concedidos a la app"
+        r.detalle = nombres.joined(separator: ", ")
+        r.tcc = seguros
+        r.requiereAdmin = !sistema.isEmpty
+        return r
     }
 
     // MARK: - Utilidades

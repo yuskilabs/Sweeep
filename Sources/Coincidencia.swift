@@ -70,7 +70,8 @@ enum Coincidencia {
     static let extensiones = [
         ".plist", ".savedstate", ".binarycookies", ".log", ".ips", ".crash", ".diag", ".hang", ".spin",
         ".kext", ".plugin", ".qlgenerator", ".mdimporter", ".prefpane", ".saver", ".bundle", ".component",
-        ".driver", ".appex", ".app", ".xpc", ".db", ".sqlite", ".lock", ".pid",
+        ".driver", ".appex", ".app", ".xpc", ".db", ".sqlite", ".lock", ".pid", ".sfl", ".sfl2", ".sfl3",
+        ".framework", ".help", ".helpindex",
     ]
 
     static func normal(_ s: String) -> String {
