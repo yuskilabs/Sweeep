@@ -1,6 +1,6 @@
 # Sweeep: estado del proyecto
 
-Última actualización: 20/12/2026 · versión: **2.2**
+Última actualización: 20/12/2026 · versión: **2.3**
 
 ## Qué es
 
@@ -54,7 +54,7 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - Nombre: «Sweep» está muy usado por otros limpiadores de Mac; «Sweeep» (tres e) estaba prácticamente libre.
 - Menú del Finder: una sola entrada «Sweeep» con el logo y submenú Desinstalar / Restablecer (extensión Finder Sync; se activa o desactiva en Ajustes con `pluginkit`). El icono del menú es el de la app (con recuadro) a 18 pt, en versión clara u oscura según el modo, con una marca simplificada para tamaños pequeños (`Resources/MenuClaro.png` / `MenuOscuro.png`).
 
-## Funciones actuales (2.2)
+## Funciones actuales (2.3)
 
 - Desinstalar y Restablecer (borra datos y ajustes; deja la app), para una o varias apps.
 - Búsqueda en la Librería del usuario y del sistema, `/private/var/folders`, `/Users/Shared`, recibos .pkg, enlaces de terminal, iCloud Drive (sin marcar), permisos TCC, fichas de Homebrew, extensiones del sistema/red y VPN (informativas) y Librería de root (opcional, con contraseña).
@@ -65,10 +65,14 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - Permisos delicados (Accesibilidad, Grabación de pantalla, Acceso total, etc.) se muestran aparte, solo informativos, con botón a su panel de Ajustes.
 - Historial con «Devolver a su sitio». Exclusiones. Lista ordenable por nombre, tamaño o último uso.
 - Apps solo para Intel (2.2): `Apps.arquitectura` lee la cabecera Mach-O del ejecutable principal (universal o de un solo procesador); solo x86_64 = «Intel». Etiqueta naranja en la lista, aviso en la cabecera (Rosetta deja de funcionar en general a partir de macOS 28; macOS 27 es el último con Rosetta completo) y enlace en la pantalla inicial. Filtro de la lista (botón de embudo junto al orden): Todas / Solo Intel / Sin usar en 3 meses (sin fecha de uso cuenta como sin usar), con número de apps y tamaño total al pie.
+- Apps duplicadas (2.3): mismo Bundle ID en varias rutas (`Store.duplicadas`). `Apps.instaladas` mira también el primer nivel de Descargas y Escritorio, pero solo añade apps que ya están en Aplicaciones. Filtro «Duplicadas», etiqueta en la fila y aviso en la cabecera con «Ver la otra». Al analizar una copia con otra instalada sin seleccionar, todo lo que no es la propia .app sale Compartido y con aviso (sin marcar), porque `Buscador.restos` no considera «otras» las apps con el mismo Bundle ID.
+- Menú del clic derecho en los restos (2.3): Vista rápida (`quickLookPreview`, también doble clic), Mostrar en el Finder, Copiar ruta y «No tocar nunca» (añade a exclusiones y lo quita de la lista). La lupa de cada fila ya existía.
+- Copiar lista (2.3): botón en la barra inferior; texto con ☑/☐, ruta, tamaño y motivo, agrupado por categoría o dueño.
 - Registro en `~/Library/Logs/Sweeep.log`.
 
 ## Historial
 
+- 2.3: apps duplicadas (con datos protegidos para la copia que se queda), menú del clic derecho en los restos con vista rápida y exclusión, y «Copiar lista».
 - 2.2: apps solo para Intel marcadas y con aviso de macOS 28; filtro de la lista «Solo Intel» y «Sin usar en 3 meses» con total al pie.
 - 1.0: desinstalador completo y huérfanos.
 - 1.0.1: protegidos Atajos de Apple, Java y cachés de librerías en los huérfanos. Probado por el usuario: encuentra más restos que AppCleaner.
@@ -89,6 +93,8 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - 1.4.2: botón «Cerrar y limpiar» en Limpieza para apps abiertas (cierra la app, mueve ese elemento a la Papelera y la vuelve a abrir). El desinstalador y Restablecer ya cerraban la app antes desde la 1.0/1.1.
 
 ## Pendiente de comprobar en el Mac
+
+- 2.3: duplicadas (prueba con una copia en Descargas), que al quitar una copia los datos salgan sin marcar, vista rápida (clic derecho y doble clic, sin que el doble clic moleste al marcar), «No tocar nunca» y «Copiar lista».
 
 - 2.2: que las apps Intel salgan bien marcadas (y ninguna universal por error), el menú del filtro y el total al pie.
 
@@ -113,5 +119,5 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 
 - No se tocan a propósito: extensiones instaladas desde la tienda del navegador (se quitan en el navegador), Documentos/Escritorio, ~/Library/CloudStorage (archivos del usuario), llavero.
 
-- Descartadas de momento (20/12): vigilar la Papelera, exportar informe (como mucho «Copiar lista»), comando de terminal `sinrastro` (solo si lo pide para BetterTouchTool/Atajos).
+- Descartadas de momento (20/12): vigilar la Papelera, exportar informe («Copiar lista» hecho en la 2.3), comando de terminal `sinrastro` (solo si lo pide para BetterTouchTool/Atajos).
 

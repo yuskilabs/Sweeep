@@ -2,6 +2,7 @@ import SwiftUI
 import AppKit
 import CoreText
 import UniformTypeIdentifiers
+import QuickLook
 
 extension Color {
     /// Color de acento (el azul del remolino). Se llama «turquesa» por herencia de SinRastro.
@@ -190,8 +191,20 @@ struct FilaApp: View {
                             .foregroundColor(.orange)
                             .help("Solo para Intel: funciona con Rosetta y dejará de abrirse a partir de macOS 28")
                     }
+                    if !copias.isEmpty {
+                        Text("Duplicada")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .help("Otra copia: " + copias.map { Formato.ruta($0.url) + ($0.version.isEmpty ? "" : " (\($0.version))") }.joined(separator: ", "))
+                    }
                 }
-                if orden != .nombre || store.filtro == .olvidadas {
+                if store.filtro == .duplicadas {
+                    Text(Formato.ruta(app.url.deletingLastPathComponent()) + (app.version.isEmpty ? "" : " · \(app.version)"))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                } else if orden != .nombre || store.filtro == .olvidadas {
                     Text(detalle)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
@@ -201,6 +214,8 @@ struct FilaApp: View {
         }
         .padding(.vertical, 1)
     }
+
+    var copias: [AppInfo] { store.otrasCopias(app) }
 
     var detalle: String {
         let t = app.tamano.map { Formato.tamano($0) } ?? "…"
@@ -349,6 +364,19 @@ struct Cabecera: View {
                 .padding(.vertical, 8)
                 .background(Color.turquesa.opacity(0.10))
             }
+            if let app = store.appActual, let otra = store.otrasCopias(app).first {
+                HStack(spacing: 8) {
+                    Image(systemName: "square.on.square").foregroundColor(.turquesa)
+                    Text("Tienes otra copia de esta app en \(Formato.ruta(otra.url))\(otra.version.isEmpty ? "" : " (versión \(otra.version))"). Sus datos y ajustes se quedan sin marcar porque los usa también la otra copia.")
+                        .font(.callout)
+                    Spacer()
+                    Button("Ver la otra") { store.seleccionadas = [otra.id] }
+                        .controlSize(.small)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(Color.turquesa.opacity(0.10))
+            }
             if let app = store.appActual, app.arquitectura == .intel {
                 HStack(spacing: 8) {
                     Image(systemName: "cpu").foregroundColor(.orange)
@@ -416,6 +444,16 @@ struct Bienvenida: View {
                 .foregroundColor(.orange)
                 .padding(.top, 6)
             }
+            let repetidas = Set(store.apps.filter { store.duplicadas.contains($0.id) }.map { $0.bundleID.lowercased() }).count
+            if repetidas > 0 && store.filtro != .duplicadas {
+                Button {
+                    store.filtro = .duplicadas
+                } label: {
+                    Label(repetidas == 1 ? "1 app repetida en varios sitios" : "\(repetidas) apps repetidas en varios sitios",
+                          systemImage: "square.on.square")
+                }
+                .buttonStyle(.link)
+            }
             Spacer()
         }
         .padding()
@@ -434,6 +472,7 @@ struct GrupoRestos: Identifiable {
 }
 
 struct ListaRestos: View {
+    @EnvironmentObject var store: Store
     let restos: [Resto]
     @Binding var marcados: Set<String>
     let porDueno: Bool
@@ -482,6 +521,7 @@ struct ListaRestos: View {
                             FilaResto(resto: r, marcado: Binding(
                                 get: { marcados.contains(r.id) },
                                 set: { v in if v { marcados.insert(r.id) } else { marcados.remove(r.id) } }))
+                            .contextMenu { MenuResto(resto: r, marcados: $marcados) }
                         }
                     } header: {
                         CabeceraGrupo(grupo: g, marcados: $marcados)
@@ -489,6 +529,30 @@ struct ListaRestos: View {
                 }
             }
             .listStyle(.inset)
+            .quickLookPreview($store.vistaRapida)
+        }
+    }
+}
+
+/// Menú del clic derecho de un resto.
+struct MenuResto: View {
+    @EnvironmentObject var store: Store
+    let resto: Resto
+    @Binding var marcados: Set<String>
+
+    var body: some View {
+        let archivo = resto.esArchivo && !resto.deRoot
+        Button("Vista rápida") { store.vistaRapida = resto.url }
+            .disabled(!archivo)
+        Button("Mostrar en el Finder") { NSWorkspace.shared.activateFileViewerSelecting([resto.url]) }
+            .disabled(!archivo)
+        Button("Copiar ruta") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(resto.esArchivo ? resto.url.path : (resto.titulo ?? resto.url.path), forType: .string)
+        }
+        if resto.esArchivo && !resto.soloInfo {
+            Divider()
+            Button("No tocar nunca (excluir)") { store.excluir(resto) }
         }
     }
 }
@@ -593,6 +657,10 @@ struct FilaResto: View {
             .disabled(!resto.esArchivo || resto.deRoot)
         }
         .padding(.vertical, 2)
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) {
+            if resto.esArchivo && !resto.deRoot { store.vistaRapida = resto.url }
+        }
     }
 }
 
@@ -672,6 +740,13 @@ struct BarraAccion: View {
                 marcados.subtract(borrables.map(\.id))
             }
             .disabled(sel.isEmpty)
+            Button { store.copiarLista(restos, marcados: marcados, modo: modo) } label: {
+                Label(store.listaCopiada ? "Copiada" : "Copiar lista",
+                      systemImage: store.listaCopiada ? "checkmark" : "doc.on.doc")
+            }
+            .buttonStyle(.borderless)
+            .help("Copia la lista de restos como texto, con rutas y tamaños")
+            .disabled(restos.isEmpty)
 
             Spacer()
 

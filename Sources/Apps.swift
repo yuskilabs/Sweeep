@@ -37,6 +37,18 @@ enum Apps {
             if esDelSistema(u) { continue }
             if let a = info(u), a.bundleID.lowercased() != "com.yuskilabs.sweeep" { res.append(a) }
         }
+        // Copias sueltas en Descargas y Escritorio (solo el primer nivel), solo si ya está instalada en Aplicaciones.
+        let ids = Set(res.map { $0.bundleID.lowercased() })
+        for base in ["Downloads", "Desktop"].map({ home.appendingPathComponent($0) }) {
+            guard let items = try? fm.contentsOfDirectory(at: base, includingPropertiesForKeys: nil,
+                                                          options: [.skipsHiddenFiles]) else { continue }
+            for u in items where u.pathExtension.lowercased() == "app" {
+                let real = u.resolvingSymlinksInPath().path
+                guard !vistos.contains(real) else { continue }
+                vistos.insert(real)
+                if let a = info(u), ids.contains(a.bundleID.lowercased()) { res.append(a) }
+            }
+        }
         return res.sorted { $0.nombreVisible.localizedCaseInsensitiveCompare($1.nombreVisible) == .orderedAscending }
     }
 

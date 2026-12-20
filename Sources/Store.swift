@@ -63,6 +63,8 @@ final class Store: ObservableObject {
     @Published var confirmando = false
     @Published var borrando = false
     @Published var mensaje: Mensaje?
+    @Published var vistaRapida: URL?
+    @Published var listaCopiada = false
 
     private var modoConfirmacion: Modo = .apps
     private var generacion = 0
@@ -104,6 +106,13 @@ final class Store: ObservableObject {
         case .olvidadas:
             let limite = Date().addingTimeInterval(-90 * 24 * 3600)
             lista = lista.filter { ($0.ultimoUso ?? .distantPast) < limite }
+        case .duplicadas:
+            let d = duplicadas
+            lista = lista.filter { d.contains($0.id) }.sorted {
+                $0.bundleID.lowercased() == $1.bundleID.lowercased() ? $0.url.path < $1.url.path
+                    : $0.nombreVisible.localizedCaseInsensitiveCompare($1.nombreVisible) == .orderedAscending
+            }
+            return lista
         }
         switch orden {
         case .nombre:
@@ -116,20 +125,78 @@ final class Store: ObservableObject {
         return lista
     }
 
+    /// Apps de las que hay más de una copia (mismo Bundle ID en varios sitios).
+    var duplicadas: Set<String> {
+        let g = Dictionary(grouping: apps) { $0.bundleID.lowercased() }
+        return Set(g.values.filter { $0.count > 1 }.flatMap { $0.map(\.id) })
+    }
+
+    /// Las otras copias de una app.
+    func otrasCopias(_ a: AppInfo) -> [AppInfo] {
+        apps.filter { $0.id != a.id && $0.bundleID.lowercased() == a.bundleID.lowercased() }
+    }
+
     var numeroIntel: Int { apps.filter { $0.arquitectura == .intel }.count }
 
     /// Resumen de la lista filtrada para el pie de la barra lateral.
     var resumenFiltro: String {
         let l = appsFiltradas
         if l.isEmpty {
-            return filtro == .intel ? "Ninguna app necesita Rosetta. Todas están listas para los próximos macOS."
-                                    : "No hay apps sin usar en los últimos 3 meses."
+            switch filtro {
+            case .intel: return "Ninguna app necesita Rosetta. Todas están listas para los próximos macOS."
+            case .duplicadas: return "No tienes ninguna app repetida."
+            default: return "No hay apps sin usar en los últimos 3 meses."
+            }
+        }
+        if filtro == .duplicadas {
+            return "Misma app en varios sitios. Al quitar una copia, sus datos se quedan para la otra."
         }
         let total = l.compactMap(\.tamano).reduce(0, +)
         let n = l.count == 1 ? "1 app" : "\(l.count) apps"
         let pie = filtro == .intel ? "Necesitan Rosetta: dejarán de abrirse a partir de macOS 28."
                                    : "Puede que ya no las necesites."
         return "\(n) · \(Formato.tamano(total)). \(pie)"
+    }
+
+    /// Copia la lista de restos como texto (para guardarla o compartirla).
+    func copiarLista(_ lista: [Resto], marcados: Set<String>, modo: Modo) {
+        let titulo: String
+        switch modo {
+        case .apps:
+            let nombres = appsSeleccionadas.map(\.nombreVisible).joined(separator: ", ")
+            titulo = "\(accion.rawValue): \(nombres)"
+        case .huerfanos: titulo = "Restos huérfanos"
+        case .limpieza: titulo = "Limpieza"
+        case .historial: titulo = "Historial"
+        }
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        var t = "Sweeep \(version) · \(titulo) · \(Formato.fecha.string(from: Date()))\n"
+        let porCategoria = Dictionary(grouping: lista) { modo == .apps ? $0.categoria.titulo : ($0.dueno ?? $0.categoria.titulo) }
+        for k in porCategoria.keys.sorted(by: { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }) {
+            t += "\n\(k)\n"
+            for r in porCategoria[k]!.sorted(by: { $0.id < $1.id }) {
+                let caja = r.soloInfo ? "ⓘ" : (marcados.contains(r.id) ? "☑" : "☐")
+                let nombre = r.esArchivo ? Formato.ruta(r.url) : (r.titulo ?? r.url.lastPathComponent)
+                let tam = r.esArchivo && r.tamano > 0 ? " · \(Formato.tamano(r.tamano))" : ""
+                t += "  \(caja) \(nombre)\(tam) · \(r.motivo)\n"
+            }
+        }
+        let sel = lista.filter { !$0.soloInfo && marcados.contains($0.id) }
+        t += "\nMarcados: \(sel.count) de \(lista.filter { !$0.soloInfo }.count) · \(Formato.tamano(sel.reduce(0) { $0 + $1.tamano }))\n"
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(t, forType: .string)
+        listaCopiada = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.listaCopiada = false }
+    }
+
+    /// Añade un resto a las exclusiones y lo quita de las listas.
+    func excluir(_ r: Resto) {
+        let a = Ajustes.shared
+        if !a.exclusiones.contains(r.url.path) { a.exclusiones.append(r.url.path); a.exclusiones.sort() }
+        restos.removeAll { $0.id == r.id }; marcados.remove(r.id)
+        huerfanos.removeAll { $0.id == r.id }; marcadosHuerfanos.remove(r.id)
+        limpieza.removeAll { $0.id == r.id }; marcadosLimpieza.remove(r.id)
+        Log.write("excluido \(r.url.path)")
     }
 
     func icono(_ u: URL) -> NSImage {
@@ -176,8 +243,14 @@ final class Store: ObservableObject {
             for app in elegidas {
                 let completa = Apps.completar(app)
                 completas.append(completa)
+                let copias = otras.filter { $0.bundleID.lowercased() == completa.bundleID.lowercased() }
                 for var r in Buscador.restos(de: completa, otras: otras) {
                     if varias { r.dueno = completa.nombreVisible }
+                    if let c = copias.first, r.categoria != .app {
+                        // Hay otra copia instalada que sigue usando los mismos datos.
+                        r.compartido = true
+                        r.aviso = "También lo usa la otra copia (\(Formato.ruta(c.url)))"
+                    }
                     if let e = porRuta[r.id], e.confianza >= r.confianza { continue }
                     porRuta[r.id] = r
                 }
