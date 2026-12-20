@@ -76,3 +76,6 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 
 ## Ideas pendientes
 
+- Próxima versión: en la barra lateral, bajar un poco (muy poco) el texto «SinRastro» respecto al logo; ahora queda algo alto.
+- Ideas valoradas con el usuario (20/12): limpiador de cachés y registros de todas las apps, detector de instaladores .dmg/.pkg olvidados en Descargas, desinstalar también con `brew uninstall --cask`, exportar informe, comando de terminal `sinrastro`, mostrar permisos TCC con acceso a Ajustes.
+
