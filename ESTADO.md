@@ -1,6 +1,6 @@
 # SinRastro: estado del proyecto
 
-Última actualización: 20/12/2026 · versión: **1.2**
+Última actualización: 20/12/2026 · versión: **1.2.1**
 
 ## Qué es
 
@@ -36,7 +36,7 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - `Sources/Borrador.swift`: mover a la Papelera, tccutil, pkgutil --forget, quitar del Dock y devolver a su sitio.
 - `Sources/Vistas.swift`: interfaz.
 - `FinderExt/`: extensión Finder Sync (menú contextual).
-- `assets/draw_icon.py`: genera icono, logos, logo con nombre y banner (Python + cairo, fuente Inter Display).
+- `assets/draw_icon.py`: genera icono, logos, logo con nombre y banner (Python + cairo). Fuente de la marca: Nunito Black redondeada (`assets/fonts`, instancia estática de Nunito 900, licencia OFL); en la app se usa SF Rounded `.black`.
 
 ## Decisiones y preferencias del usuario
 
@@ -44,11 +44,11 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - Nada de `@State` ni macros (`@Observable`, `#Preview`): en el Mac del usuario falló el plugin de macros con BrilloSolar. Todo el estado va en ObservableObject.
 - Lo del sistema se mueve a `~/.Trash` con un único `do shell script … with administrator privileges`.
 - Huérfanos: solo identificadores con forma de Bundle ID (o contenedores «TEAMID.…» de desarrolladores sin apps instaladas) cuyo fabricante no tiene ninguna app ni paquete instalado. Agentes de launchd solo si su programa ya no existe. Protegidos: Apple, Atajos (`is.workflow.*`), Java y cachés de librerías internas (Branch, PLCrashReporter, Crashlytics…).
-- La marca va en la barra lateral, no en la barra de título (macOS 26 la mete en una píldora). Texto «Sin» + «Rastro» en turquesa, peso medio, sin negrita. Logo sin recuadro en versión clara u oscura según el modo.
+- La marca va en la barra lateral, no en la barra de título (macOS 26 la mete en una píldora). Texto «Sin» + «Rastro» en turquesa, redondeada y muy negrita (el usuario pidió algo tipo Helvetica Rounded en 1.2.1). Logo sin recuadro, recortado a su dibujo para que vaya pegado al texto, en versión clara u oscura según el modo.
 - Color de la marca: turquesa `#38D1B8` (en fondo claro `#1FA894`), fondo grafito `#2B2F3A`→`#16181E`.
-- Menú del Finder: una sola entrada «SinRastro» con el logo y submenú Desinstalar / Restablecer (extensión Finder Sync; se activa o desactiva en Ajustes con `pluginkit`).
+- Menú del Finder: una sola entrada «SinRastro» con el logo y submenú Desinstalar / Restablecer (extensión Finder Sync; se activa o desactiva en Ajustes con `pluginkit`). El icono del menú es el de la app (con recuadro) a 18 pt, en versión clara u oscura según el modo, con una marca simplificada para tamaños pequeños (`Resources/MenuClaro.png` / `MenuOscuro.png`).
 
-## Funciones actuales (1.2)
+## Funciones actuales (1.2.1)
 
 - Desinstalar y Restablecer (borra datos y ajustes; deja la app), para una o varias apps.
 - Búsqueda en la Librería del usuario y del sistema, `/private/var/folders`, `/Users/Shared`, recibos .pkg, enlaces de terminal, iCloud Drive (sin marcar), permisos TCC, fichas de Homebrew, extensiones del sistema/red y VPN (informativas) y Librería de root (opcional, con contraseña).
@@ -63,6 +63,7 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - 1.0.1: protegidos Atajos de Apple, Java y cachés de librerías en los huérfanos. Probado por el usuario: encuentra más restos que AppCleaner.
 - 1.1: Restablecer, menú del Finder (Servicios), barra inferior y título rediseñados, nuevos rastros (TCC, terminal, iCloud, recientes, etc.).
 - 1.2: menú del Finder como extensión Finder Sync con logo y submenú, panel de Ajustes, Homebrew, Dock, huérfanos de permisos e ítems de inicio, root, extensiones del sistema/red/VPN, devolver a su sitio, orden por tamaño o uso, varias apps a la vez, exclusiones, nueva identidad (logos, banner) y entrega por el chat.
+- 1.2.1: marca con letra redondeada muy negrita, logo recortado y más grande junto al nombre, icono del menú del Finder más grande y nítido (icono de la app claro u oscuro según el modo).
 
 ## Pendiente de comprobar en el Mac
 
@@ -72,4 +73,3 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 
 ## Ideas pendientes
 
-- Versión simplificada del icono para tamaños pequeños.

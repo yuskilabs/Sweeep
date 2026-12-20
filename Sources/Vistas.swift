@@ -7,7 +7,7 @@ extension Color {
     static let turquesa = Color(red: 0.22, green: 0.82, blue: 0.72)
 }
 
-/// Logo sin recuadro, en su versión para fondo claro u oscuro.
+/// Logo sin recuadro, en su versión para fondo claro u oscuro. `tamano` es el alto; el ancho sale de la proporción del dibujo.
 struct Logo: View {
     @Environment(\.colorScheme) var esquema
     var tamano: CGFloat = 24
@@ -16,22 +16,25 @@ struct Logo: View {
         let nombre = esquema == .dark ? "LogoOscuro" : "LogoClaro"
         return Group {
             if let img = NSImage(named: nombre) {
-                Image(nsImage: img).resizable().interpolation(.high)
+                Image(nsImage: img).resizable().interpolation(.high).antialiased(true)
+                    .aspectRatio(contentMode: .fit)
             } else {
                 Image(nsImage: NSApp.applicationIconImage).resizable()
+                    .aspectRatio(contentMode: .fit)
             }
         }
-        .frame(width: tamano, height: tamano)
+        .frame(height: tamano)
     }
 }
 
 /// «SinRastro» con el logo, como en la marca.
 struct Marca: View {
     var body: some View {
-        HStack(spacing: 7) {
-            Logo(tamano: 24)
+        HStack(alignment: .center, spacing: 3) {
+            Logo(tamano: 32)
             (Text("Sin") + Text("Rastro").foregroundColor(.turquesa))
-                .font(.system(size: 17, weight: .medium, design: .rounded))
+                .font(.system(size: 24, weight: .black, design: .rounded))
+                .kerning(-0.3)
         }
     }
 }

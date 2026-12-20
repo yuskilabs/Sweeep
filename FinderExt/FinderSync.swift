@@ -50,16 +50,21 @@ final class FinderSync: FIFinderSync {
         if let u = c.url { NSWorkspace.shared.open(u) }
     }
 
-    /// El logo sin recuadro: versión oscura o clara según el aspecto del menú.
+    /// El icono de la app en versión clara u oscura según el modo del sistema.
+    /// Se dibuja a la resolución de la pantalla desde un PNG de 512 px, así que sale nítido en Retina.
     static let logo: NSImage = {
-        let img = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
+        let lado: CGFloat = 18
+        let img = NSImage(size: NSSize(width: lado, height: lado), flipped: false) { rect in
             let oscuro = NSAppearance.currentDrawing().bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                || UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark"
             let b = Bundle(for: FinderSync.self)
-            if let i = b.image(forResource: oscuro ? "LogoOscuro" : "LogoClaro") {
-                i.draw(in: rect)
+            if let i = b.image(forResource: oscuro ? "MenuOscuro" : "MenuClaro") {
+                NSGraphicsContext.current?.imageInterpolation = .high
+                i.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1)
             }
             return true
         }
+        img.isTemplate = false
         return img
     }()
 }
