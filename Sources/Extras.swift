@@ -281,6 +281,62 @@ enum Homebrew {
         return []
     }
 
+    static let caskrooms = ["/opt/homebrew/Caskroom", "/usr/local/Caskroom"]
+    static let brews = ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"]
+
+    /// Si la app se instaló con «brew install --cask», su token y la carpeta del Caskroom.
+    static func cask(_ app: AppInfo) -> (token: String, carpeta: String)? {
+        var tokens: [String] = []
+        if let f = ficha(app) { tokens.append(f.token) }
+        let guion = app.nombreVisible.lowercased().replacingOccurrences(of: " ", with: "-")
+        tokens += [guion, app.nombre.lowercased().replacingOccurrences(of: " ", with: "-")]
+        for t in tokens where !t.isEmpty && !t.contains("/") {
+            for c in caskrooms {
+                let p = c + "/" + t
+                var dir: ObjCBool = false
+                if FileManager.default.fileExists(atPath: p, isDirectory: &dir), dir.boolValue { return (t, p) }
+            }
+        }
+        return nil
+    }
+
+    static func restoCask(_ app: AppInfo) -> Resto? {
+        guard let c = cask(app), brews.contains(where: { FileManager.default.isExecutableFile(atPath: $0) }) else { return nil }
+        let token = c.token, carpeta = c.carpeta
+        var r = Resto(url: URL(fileURLWithPath: carpeta), categoria: .homebrew, confianza: .seguro,
+                      motivo: "Instalada con Homebrew: si no, Homebrew la seguiría dando por instalada")
+        r.titulo = "Desinstalar también de Homebrew («\(token)»)"
+        r.detalle = "Se ejecuta brew uninstall --cask \(token)"
+        r.cask = token
+        return r
+    }
+
+    /// Ejecuta brew uninstall --cask como el usuario (Homebrew no admite root). Máximo 3 minutos.
+    static func desinstalar(_ token: String) -> Bool {
+        guard let brew = brews.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else { return false }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: brew)
+        p.arguments = ["uninstall", "--cask", "--force", token]
+        var env = ProcessInfo.processInfo.environment
+        env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+        env["HOMEBREW_NO_AUTO_UPDATE"] = "1"
+        env["HOMEBREW_NO_ENV_HINTS"] = "1"
+        env["HOMEBREW_NO_INSTALL_CLEANUP"] = "1"
+        p.environment = env
+        p.standardInput = FileHandle.nullDevice
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = pipe
+        do { try p.run() } catch { return false }
+        let limite = Date().addingTimeInterval(180)
+        DispatchQueue.global().async { while p.isRunning && Date() < limite { Thread.sleep(forTimeInterval: 0.5) }; if p.isRunning { p.terminate() } }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        let salida = String(data: data, encoding: .utf8) ?? ""
+        Log.write("brew uninstall --cask \(token): código \(p.terminationStatus)\n\(salida.suffix(1500))")
+        return p.terminationStatus == 0 || !caskrooms.contains { FileManager.default.fileExists(atPath: $0 + "/" + token) }
+    }
+
     static func ficha(_ app: AppInfo) -> Ficha? {
         lock.lock(); defer { lock.unlock() }
         return indice[app.url.lastPathComponent.lowercased()]

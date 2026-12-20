@@ -36,7 +36,7 @@ cp FinderExt/Info.plist "$APPEX/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set CFBundleShortVersionString $VERSION" "$APPEX/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set CFBundleVersion $BUILD" "$APPEX/Contents/Info.plist"
 cp AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
-cp Resources/LogoClaro.png Resources/LogoOscuro.png "$APP/Contents/Resources/"
+cp Resources/LogoClaro.png Resources/LogoOscuro.png Resources/SinRastroClaro.png Resources/SinRastroOscuro.png "$APP/Contents/Resources/"
 cp assets/fonts/BalooSR-*.ttf "$APP/Contents/Resources/"
 cp Resources/MenuClaro.png Resources/MenuOscuro.png "$APPEX/Contents/Resources/"
 

@@ -141,7 +141,10 @@ for nombre, v in VARIANTES.items():
     surf, c = superficie(1800, 460)
     lockup(c, 30, 30, 400, v)
     p = os.path.join(HERE, f'sinrastro-{nombre}.png'); surf.write_to_png(p)
-    img = Image.open(p); img.crop(img.getbbox()).save(p)
+    img = Image.open(p); img = img.crop(img.getbbox()); img.save(p)
+    # para la pantalla inicial de la app (alto 92 pt, @3x de sobra)
+    alto = 300; ancho = round(img.width*alto/img.height)
+    img.resize((ancho, alto), Image.LANCZOS).save(os.path.join(ROOT, 'Resources', f'SinRastro{nombre.capitalize()}.png'))
 
 # ---------- Banner de GitHub (apaisado, 1280×400) ----------
 W, H = 1280, 400

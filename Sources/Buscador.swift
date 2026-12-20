@@ -132,7 +132,8 @@ enum Buscador {
         for r in recibos(h, oh, ruta: app.url.path) { add(r) }
         for r in comandos(app) { add(r) }
         for r in icloud(h) { add(r) }
-        if let r = permisos(h) { add(r) }
+        for r in permisos(h) { add(r) }
+        if let r = Homebrew.restoCask(app) { add(r) }
         let ajustes = Ajustes.shared
         if ajustes.usarHomebrew { for r in Homebrew.restos(app, oh) { add(r) } }
         if ajustes.mostrarSistema { for r in Sistema.restos(h) { add(r) } }
@@ -260,10 +261,19 @@ enum Buscador {
         "LiverpoolLocal": "Red local", "UserTracking": "Seguimiento", "Willow": "Casa", "FocusStatus": "Concentración",
     ]
 
-    static func permisos(_ h: Huella) -> Resto? {
+    /// Permisos delicados que conviene enseñar aparte, con el panel de Ajustes donde se quitan.
+    static let panelesTCC: [(servicio: String, panel: String)] = [
+        ("Accessibility", "Privacy_Accessibility"), ("ScreenCapture", "Privacy_ScreenCapture"),
+        ("SystemPolicyAllFiles", "Privacy_AllFiles"), ("ListenEvent", "Privacy_ListenEvent"),
+        ("PostEvent", "Privacy_Accessibility"), ("AppleEvents", "Privacy_Automation"),
+        ("Camera", "Privacy_Camera"), ("Microphone", "Privacy_Microphone"),
+        ("SystemPolicyAppBundles", "Privacy_AppBundles"),
+    ]
+
+    static func permisos(_ h: Huella) -> [Resto] {
         let seguros = ([h.app.bundleID] + h.app.idsInternos)
             .filter { !$0.isEmpty && $0.allSatisfy { $0.isLetter || $0.isNumber || ".-_".contains($0) } }
-        guard !seguros.isEmpty else { return nil }
+        guard !seguros.isEmpty else { return [] }
         let lista = seguros.map { "'\($0.lowercased())'" }.joined(separator: ",")
         let sql = "select distinct service from access where lower(client) in (\(lista));"
         func consultar(_ db: String) -> [String] {
@@ -275,7 +285,7 @@ enum Buscador {
         let usuario = consultar(home + "/Library/Application Support/com.apple.TCC/TCC.db")
         let sistema = consultar("/Library/Application Support/com.apple.TCC/TCC.db")
         let servicios = Array(Set(usuario + sistema)).sorted()
-        guard !servicios.isEmpty else { return nil }
+        guard !servicios.isEmpty else { return [] }
         let nombres = servicios.map { s -> String in
             let k = s.hasPrefix("kTCCService") ? String(s.dropFirst("kTCCService".count)) : s
             return nombresTCC[k] ?? k
@@ -286,7 +296,22 @@ enum Buscador {
         r.detalle = nombres.joined(separator: ", ")
         r.tcc = seguros
         r.requiereAdmin = !sistema.isEmpty
-        return r
+        var res = [r]
+        // Aviso aparte de los permisos delicados, con un botón a su panel
+        let claves = Set(servicios.map { $0.hasPrefix("kTCCService") ? String($0.dropFirst("kTCCService".count)) : $0 })
+        var vistos = Set<String>()
+        for (s, panel) in panelesTCC where claves.contains(s) {
+            let nombre = nombresTCC[s] ?? s
+            guard vistos.insert(nombre).inserted else { continue }
+            var i = Resto(url: URL(fileURLWithPath: "/private/var/db/tcc-info/" + h.app.bundleID + "/" + s), categoria: .permisos,
+                          confianza: .seguro, motivo: "Puedes quitárselo a mano en Ajustes del Sistema")
+            i.titulo = "Tiene permiso de \(nombre)"
+            i.detalle = "Privacidad y seguridad › \(nombre)"
+            i.soloInfo = true
+            i.ajustesURL = "x-apple.systempreferences:com.apple.preference.security?" + panel
+            res.append(i)
+        }
+        return res
     }
 
     // MARK: - Utilidades

@@ -12,7 +12,7 @@ final class Store: ObservableObject {
     static let shared = Store()
 
     enum Modo: String, CaseIterable, Identifiable {
-        case apps = "Apps", huerfanos = "Huérfanos", historial = "Historial"
+        case apps = "Apps", huerfanos = "Huérfanos", limpieza = "Limpieza", historial = "Historial"
         var id: String { rawValue }
     }
 
@@ -45,6 +45,11 @@ final class Store: ObservableObject {
     @Published var marcadosHuerfanos: Set<String> = []
     @Published var buscandoHuerfanos = false
     @Published var huerfanosBuscados = false
+
+    @Published var limpieza: [Resto] = []
+    @Published var marcadosLimpieza: Set<String> = []
+    @Published var buscandoLimpieza = false
+    @Published var limpiezaBuscada = false
 
     @Published var historial: [EntradaHistorial] = []
     @Published var accesoTotal = true
@@ -241,10 +246,35 @@ final class Store: ObservableObject {
         }
     }
 
+    // MARK: - Limpieza
+
+    func buscarLimpieza() {
+        buscandoLimpieza = true
+        limpieza = []
+        marcadosLimpieza = []
+        let instaladas = apps
+        cola.async {
+            let completas = instaladas.map(Apps.completar)
+            let r = Limpieza.buscar(instaladas: completas)
+            Log.write("limpieza: \(r.count) elementos")
+            DispatchQueue.main.async {
+                self.limpieza = r
+                self.marcadosLimpieza = Set(r.filter { $0.marcadoPorDefecto }.map(\.id))
+                self.buscandoLimpieza = false
+                self.limpiezaBuscada = true
+            }
+        }
+    }
+
     // MARK: - Borrado
 
     func seleccionados(_ m: Modo) -> [Resto] {
-        let base = m == .huerfanos ? huerfanos.filter { marcadosHuerfanos.contains($0.id) } : restosVisibles.filter { marcados.contains($0.id) }
+        let base: [Resto]
+        switch m {
+        case .huerfanos: base = huerfanos.filter { marcadosHuerfanos.contains($0.id) }
+        case .limpieza: base = limpieza.filter { marcadosLimpieza.contains($0.id) }
+        default: base = restosVisibles.filter { marcados.contains($0.id) }
+        }
         return base.filter { !$0.soloInfo }
     }
 
@@ -294,7 +324,7 @@ final class Store: ObservableObject {
         let appsAfectadas = m == .apps ? appsSeleccionadas : []
         let cerrar = (restablecer || sel.contains(where: { $0.categoria == .app })) ? appsAfectadas : []
         let base = appsAfectadas.count == 1 ? appsAfectadas[0].nombreVisible : "\(appsAfectadas.count) apps"
-        let nombre = m == .apps ? (restablecer ? "\(base) (restablecida)" : base) : "Restos huérfanos"
+        let nombre = m == .apps ? (restablecer ? "\(base) (restablecida)" : base) : (m == .limpieza ? "Limpieza de cachés e instaladores" : "Restos huérfanos")
         borrando = true
         cola.async {
             let r = Borrador.borrar(sel, apps: cerrar)
@@ -328,6 +358,9 @@ final class Store: ObservableObject {
         if m == .huerfanos {
             huerfanos.removeAll { movidos.contains($0.id) }
             marcadosHuerfanos.subtract(movidos)
+        } else if m == .limpieza {
+            limpieza.removeAll { movidos.contains($0.id) }
+            marcadosLimpieza.subtract(movidos)
         } else {
             let borradas = apps.filter { movidos.contains($0.id) || !FileManager.default.fileExists(atPath: $0.url.path) }.map(\.id)
             apps.removeAll { borradas.contains($0.id) }

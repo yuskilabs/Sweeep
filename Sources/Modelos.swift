@@ -19,7 +19,7 @@ enum Confianza: Int, Comparable {
 // MARK: - Tipo de resto (para agrupar en la lista)
 
 enum Categoria: Int, CaseIterable, Comparable {
-    case app, arranque, sistema, comandos, contenedores, soporte, preferencias, permisos, icloud, caches, estado, web, registros, extensiones, paquete, otros
+    case app, arranque, sistema, comandos, contenedores, soporte, preferencias, permisos, icloud, caches, estado, web, registros, extensiones, paquete, homebrew, instaladores, otros
 
     /// Lo que se borra al restablecer (datos y ajustes, no la app ni lo que instaló).
     var esDato: Bool {
@@ -48,6 +48,8 @@ enum Categoria: Int, CaseIterable, Comparable {
         case .registros: return "Registros e informes de fallos"
         case .extensiones: return "Extensiones y complementos"
         case .paquete: return "Instalado por un paquete (.pkg)"
+        case .homebrew: return "Homebrew"
+        case .instaladores: return "Instaladores en Descargas"
         case .otros: return "Otros"
         }
     }
@@ -69,6 +71,8 @@ enum Categoria: Int, CaseIterable, Comparable {
         case .registros: return "doc.text"
         case .extensiones: return "puzzlepiece.extension"
         case .paquete: return "shippingbox.circle"
+        case .homebrew: return "mug"
+        case .instaladores: return "arrow.down.circle"
         case .otros: return "questionmark.folder"
         }
     }
@@ -101,9 +105,10 @@ struct Resto: Identifiable, Hashable {
     var ajustesURL: String?      // panel de Ajustes relacionado
     var itemInicio: String?      // nombre de un ítem de inicio («Abrir al iniciar sesión»)
     var deRoot = false           // en /private/var/root: solo se ve y se borra con contraseña
+    var cask: String?            // app instalada con Homebrew: se ejecuta brew uninstall --cask con este token
 
     var marcadoPorDefecto: Bool { !compartido && aviso == nil && !soloInfo }
-    var esArchivo: Bool { recibo == nil && tcc.isEmpty && !soloInfo && itemInicio == nil }
+    var esArchivo: Bool { recibo == nil && tcc.isEmpty && !soloInfo && itemInicio == nil && cask == nil }
 }
 
 // MARK: - Una app instalada

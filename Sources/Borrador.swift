@@ -28,7 +28,9 @@ enum Borrador {
         }
 
         var admin: [Resto] = []
+        var casks: [Resto] = []
         for r in restos {
+            if r.cask != nil { casks.append(r); continue }   // al final, cuando la app ya está en la Papelera
             if !r.tcc.isEmpty {
                 // Permisos de privacidad: los del usuario con tccutil; los del sistema, además, como administrador.
                 var ok = true
@@ -61,6 +63,11 @@ enum Borrador {
             }
         }
         if !admin.isEmpty { comoAdministrador(admin, &res) }
+
+        for r in casks {
+            if Homebrew.desinstalar(r.cask!) { res.movidos.append(r) }
+            else { res.fallos.append((r, "brew uninstall --cask no terminó bien (mira ~/Library/Logs/SinRastro.log)")) }
+        }
 
         // Que macOS olvide las preferencias que tenía en memoria (si no, la app podría volver a escribirlas).
         if res.movidos.contains(where: { $0.categoria == .preferencias }) {

@@ -48,6 +48,7 @@ struct Marca: View {
             (Text("Sin").font(hay ? .custom("BalooSR-Medium", size: 27) : .system(size: 24, weight: .medium, design: .rounded))
              + Text("Rastro").foregroundColor(.turquesa)
                 .font(hay ? .custom("BalooSR-ExtraBold", size: 27) : .system(size: 24, weight: .heavy, design: .rounded)))
+                .offset(y: 2)   // Baloo queda algo alta respecto al dibujo del logo
         }
     }
 }
@@ -58,13 +59,14 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             BarraLateral()
-                .navigationSplitViewColumnWidth(min: 250, ideal: 290, max: 380)
+                .navigationSplitViewColumnWidth(min: 300, ideal: 320, max: 400)
         } detail: {
             VStack(spacing: 0) {
                 if !store.accesoTotal { AvisoAcceso() }
                 switch store.modo {
                 case .apps: DetalleApp()
                 case .huerfanos: VistaHuerfanos()
+                case .limpieza: VistaLimpieza()
                 case .historial: VistaHistorial()
                 }
             }
@@ -151,6 +153,9 @@ struct BarraLateral: View {
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 10)
                     .padding(.top, 6)
+            } else if store.modo == .limpieza {
+                TextoLateral(icono: "sparkles",
+                             texto: "Cachés y registros de todas tus apps, e instaladores que ya no necesitas en Descargas. No toca ajustes ni datos.")
             } else if store.modo == .huerfanos {
                 TextoLateral(icono: "questionmark.folder",
                              texto: "Busca restos de apps que ya no están instaladas, por ejemplo las que borraste arrastrándolas a la Papelera.")
@@ -347,11 +352,30 @@ struct Cabecera: View {
     }
 }
 
+/// Logo con el nombre (como el banner), en versión clara u oscura.
+struct MarcaCompleta: View {
+    @Environment(\.colorScheme) var esquema
+    var alto: CGFloat = 90
+
+    var body: some View {
+        let nombre = esquema == .dark ? "SinRastroOscuro" : "SinRastroClaro"
+        return Group {
+            if let img = NSImage(named: nombre) {
+                Image(nsImage: img).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
+            } else {
+                Logo(tamano: alto)
+            }
+        }
+        .frame(height: alto)
+    }
+}
+
 struct Bienvenida: View {
     var body: some View {
         VStack(spacing: 14) {
             Spacer()
-            Logo(tamano: 120)
+            MarcaCompleta(alto: 92)
+                .padding(.bottom, 10)
             Text("Elige una o varias apps, o arrástralas aquí").font(.title3)
             Text("SinRastro busca sus preferencias, contenedores, agentes de arranque, cachés, permisos, recibos de instalación y demás restos, y lo manda todo a la Papelera.")
                 .font(.callout)
@@ -379,11 +403,16 @@ struct ListaRestos: View {
     let restos: [Resto]
     @Binding var marcados: Set<String>
     let porDueno: Bool
+    var ordenTamano = false     // grupos del que más ocupa al que menos (Limpieza)
 
     var grupos: [GrupoRestos] {
         if porDueno {
             let dic = Dictionary(grouping: restos) { $0.dueno ?? "?" }
-            return dic.keys.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }.map { k in
+            let total: (String) -> Int64 = { k in dic[k]!.reduce(Int64(0)) { $0 + $1.tamano } }
+            let claves = ordenTamano
+                ? dic.keys.sorted { total($0) > total($1) }
+                : dic.keys.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+            return claves.map { k in
                 GrupoRestos(id: k, titulo: k, icono: "square.stack.3d.up", restos: dic[k]!.sorted {
                     $0.categoria != $1.categoria ? $0.categoria < $1.categoria : $0.id < $1.id
                 })
@@ -640,7 +669,7 @@ struct BarraAccion: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .tint(restablecer ? Color.turquesa : .red)
-            .disabled(sel.isEmpty || store.borrando || store.analizando || store.buscandoHuerfanos)
+            .disabled(sel.isEmpty || store.borrando || store.analizando || store.buscandoHuerfanos || store.buscandoLimpieza)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -688,6 +717,51 @@ struct VistaHuerfanos: View {
             }
             Divider()
             BarraAccion(restos: store.huerfanos, marcados: $store.marcadosHuerfanos, modo: .huerfanos)
+        }
+    }
+}
+
+// MARK: - Limpieza
+
+struct VistaLimpieza: View {
+    @EnvironmentObject var store: Store
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Limpieza").font(.title2.bold())
+                    Text("Cachés y registros de todas tus apps, e instaladores (.dmg, .pkg, .zip) olvidados en Descargas.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button { store.buscarLimpieza() } label: {
+                    Label(store.limpiezaBuscada ? "Volver a buscar" : "Buscar", systemImage: "magnifyingglass")
+                }
+                .controlSize(.large)
+                .disabled(store.buscandoLimpieza || store.cargandoApps)
+            }
+            .padding(16)
+            Divider()
+            if store.buscandoLimpieza {
+                Spacer()
+                ProgressView("Calculando cachés, registros e instaladores…")
+                Spacer()
+            } else if !store.limpiezaBuscada {
+                VStack(spacing: 12) {
+                    Spacer()
+                    Image(systemName: "sparkles").font(.system(size: 46)).foregroundStyle(.secondary)
+                    Text("Pulsa «Buscar» para ver cuánto espacio puedes recuperar.").foregroundStyle(.secondary)
+                    Text("Las cachés se vuelven a crear solas cuando la app las necesita. Las de apps abiertas y los instaladores de apps que no encuentro salen sin marcar.")
+                        .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 440)
+                    Spacer()
+                }
+                .frame(maxWidth: .infinity)
+            } else {
+                ListaRestos(restos: store.limpieza, marcados: $store.marcadosLimpieza, porDueno: true, ordenTamano: true)
+            }
+            Divider()
+            BarraAccion(restos: store.limpieza, marcados: $store.marcadosLimpieza, modo: .limpieza)
         }
     }
 }
