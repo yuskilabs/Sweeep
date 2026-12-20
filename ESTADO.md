@@ -1,6 +1,6 @@
 # SinRastro: estado del proyecto
 
-Última actualización: 20/12/2026 · versión: **1.0** (primera)
+Última actualización: 20/12/2026 · versión: **1.0.1**
 
 ## Qué es
 
@@ -31,6 +31,8 @@ Mismo certificado autofirmado que BrilloSolar («BrilloSolar Yuskilabs»). Secre
 ## Historial
 
 - 1.0: desinstalador completo (huella de la app, búsqueda en la Librería del usuario y del sistema, recibos .pkg, agentes de arranque, niveles de confianza, Papelera, historial) y búsqueda de restos huérfanos.
+
+- 1.0.1: los huérfanos ya no incluyen los grupos de Atajos de Apple (is.workflow.*), Java ni cachés de librerías internas (Branch, PLCrashReporter, Crashlytics…). Probado por el usuario: encuentra más restos que AppCleaner.
 
 ## Ideas pendientes
 

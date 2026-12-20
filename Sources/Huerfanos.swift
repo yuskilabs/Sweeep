@@ -7,6 +7,14 @@ enum Huerfanos {
         "com.apple.", "org.cups.", "org.ntp.", "org.postfix.", "org.openbsd.", "com.openssh.", "org.isc.",
         "org.samba.", "org.swift.", "org.llvm.", "org.python.", "com.oracle.", "org.sparkle-project.",
         "com.github.electron", "com.yuskilabs.",
+        // Atajos de Apple (antes Workflow): sus grupos siguen llamándose is.workflow.*
+        "is.workflow.",
+        // Java instalado sin app
+        "net.java.", "org.openjdk.", "com.azul.", "org.eclipse.adoptium.",
+        // Cachés de librerías que van dentro de otras apps (pueden ser de una app instalada)
+        "com.plausiblelabs.", "io.branch.", "com.crashlytics.", "io.fabric.", "io.sentry.",
+        "com.google.firebase", "com.firebase.", "com.segment.", "com.amplitude.", "com.mixpanel.",
+        "com.bugsnag.", "com.appcenter.", "com.microsoft.appcenter",
     ]
 
     static func buscar(instaladas: [AppInfo]) -> [Resto] {
