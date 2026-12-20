@@ -1,6 +1,6 @@
 # SinRastro: estado del proyecto
 
-Última actualización: 20/12/2026 · versión: **1.4.1**
+Última actualización: 20/12/2026 · versión: **1.4.2**
 
 ## Qué es
 
@@ -48,7 +48,7 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - Color de la marca: turquesa `#38D1B8` (en fondo claro `#1FA894`), fondo grafito `#2B2F3A`→`#16181E`.
 - Menú del Finder: una sola entrada «SinRastro» con el logo y submenú Desinstalar / Restablecer (extensión Finder Sync; se activa o desactiva en Ajustes con `pluginkit`). El icono del menú es el de la app (con recuadro) a 18 pt, en versión clara u oscura según el modo, con una marca simplificada para tamaños pequeños (`Resources/MenuClaro.png` / `MenuOscuro.png`).
 
-## Funciones actuales (1.4.1)
+## Funciones actuales (1.4.2)
 
 - Desinstalar y Restablecer (borra datos y ajustes; deja la app), para una o varias apps.
 - Búsqueda en la Librería del usuario y del sistema, `/private/var/folders`, `/Users/Shared`, recibos .pkg, enlaces de terminal, iCloud Drive (sin marcar), permisos TCC, fichas de Homebrew, extensiones del sistema/red y VPN (informativas) y Librería de root (opcional, con contraseña).
@@ -70,9 +70,11 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - 1.3: contraseña de administrador una sola vez por sesión (con Touch ID si macOS lo ofrece), marca con Baloo 2 (Sin 500 / Rastro 800) dentro de la app, banner apaisado 1280×400 sin «yuskilabs».
 - 1.4: pestaña Limpieza (cachés, registros, instaladores en Descargas), desinstalar también de Homebrew, permisos delicados con enlace a Ajustes, logo con nombre en la pantalla inicial, texto de la barra lateral 2 pt más abajo.
 - 1.4.1: Limpieza afinada (sin cachés de macOS ni librerías, carpetas de fabricante como Compartido, bloques por tipo con icono de la app) y logo de yuskilabs al final del LÉEME (`assets/yuskilabs-claro.svg` / `-oscuro.svg`).
+- 1.4.2: botón «Cerrar y limpiar» en Limpieza para apps abiertas (cierra la app, mueve ese elemento a la Papelera y la vuelve a abrir). El desinstalador y Restablecer ya cerraban la app antes desde la 1.0/1.1.
 
 ## Pendiente de comprobar en el Mac
 
+- 1.4.2: «Cerrar y limpiar».
 - 1.4: pestaña Limpieza (probada: encontró lo esperado, pero se colaban cachés de Apple → corregido en 1.4.1), brew uninstall --cask, botones de permisos a Ajustes, pantalla inicial.
 
 - 1.3: que la contraseña se pida una sola vez por sesión, si sale Touch ID, y que borrar/restaurar/Librería de root sigan funcionando con la sesión de root.

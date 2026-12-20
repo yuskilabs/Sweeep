@@ -108,6 +108,7 @@ struct Resto: Identifiable, Hashable {
     var cask: String?            // app instalada con Homebrew: se ejecuta brew uninstall --cask con este token
     var icono: String?           // ruta de una app cuyo icono se muestra en la fila (Limpieza)
     var etiqueta: String?        // texto de la insignia en lugar del nivel de confianza
+    var appAbierta: String?      // Limpieza: ruta de la app que está abierta (botón «Cerrar y limpiar»)
 
     var marcadoPorDefecto: Bool { !compartido && aviso == nil && !soloInfo }
     var esArchivo: Bool { recibo == nil && tcc.isEmpty && !soloInfo && itemInicio == nil && cask == nil }

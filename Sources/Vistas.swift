@@ -483,6 +483,7 @@ struct CabeceraGrupo: View {
 }
 
 struct FilaResto: View {
+    @EnvironmentObject var store: Store
     let resto: Resto
     @Binding var marcado: Bool
 
@@ -527,6 +528,16 @@ struct FilaResto: View {
                 }
             }
             Spacer(minLength: 8)
+            if resto.appAbierta != nil {
+                Button {
+                    store.cerrarYLimpiar(resto)
+                } label: {
+                    Label("Cerrar y limpiar", systemImage: "xmark.circle")
+                }
+                .controlSize(.small)
+                .disabled(store.borrando)
+                .help("Cierra la app, mueve esto a la Papelera y la vuelve a abrir")
+            }
             if let a = resto.ajustesURL, let u = URL(string: a) {
                 Button("Abrir Ajustes") { NSWorkspace.shared.open(u) }
                     .controlSize(.small)

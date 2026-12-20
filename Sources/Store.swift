@@ -266,6 +266,25 @@ final class Store: ObservableObject {
         }
     }
 
+    /// Cierra la app (y sus procesos), mueve ese elemento a la Papelera y vuelve a abrir la app.
+    func cerrarYLimpiar(_ r: Resto) {
+        guard let ruta = r.appAbierta, let app = apps.first(where: { $0.url.path == ruta }) else { return }
+        borrando = true
+        cola.async {
+            let completa = Apps.completar(app)
+            let res = Borrador.borrar([r], apps: [completa])
+            if !res.movidos.isEmpty {
+                Thread.sleep(forTimeInterval: 0.5)
+                let conf = NSWorkspace.OpenConfiguration()
+                conf.activates = false
+                NSWorkspace.shared.openApplication(at: app.url, configuration: conf, completionHandler: nil)
+            }
+            DispatchQueue.main.async {
+                self.terminarBorrado(res, modo: .limpieza, nombre: "Limpieza de \(app.nombreVisible)")
+            }
+        }
+    }
+
     // MARK: - Borrado
 
     func seleccionados(_ m: Modo) -> [Resto] {
