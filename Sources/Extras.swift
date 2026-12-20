@@ -108,9 +108,10 @@ enum Admin {
             let motivo = "SinRastro necesita permiso de administrador para trabajar con archivos del sistema. Solo te lo pedirá una vez mientras la app esté abierta."
             var ref: AuthorizationRef?
             let estado: OSStatus = kAuthorizationRightExecute.withCString { nombre in
+                "prompt".withCString { clave in
                 motivo.withCString { texto in
                     var derecho = AuthorizationItem(name: nombre, valueLength: 0, value: nil, flags: 0)
-                    var aviso = AuthorizationItem(name: "prompt", valueLength: Int(strlen(texto)),
+                    var aviso = AuthorizationItem(name: clave, valueLength: Int(strlen(texto)),
                                                   value: UnsafeMutableRawPointer(mutating: texto), flags: 0)
                     return withUnsafeMutablePointer(to: &derecho) { pd in
                         withUnsafeMutablePointer(to: &aviso) { pa in
@@ -122,6 +123,7 @@ enum Admin {
                     }
                 }
             }
+                }
             if estado == errAuthorizationCanceled { return .cancelado }
             guard estado == errAuthorizationSuccess, let ref else {
                 Log.write("administrador: AuthorizationCreate falló (\(estado))")
