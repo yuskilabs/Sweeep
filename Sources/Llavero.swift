@@ -124,7 +124,7 @@ enum SegundoPlano {
     /// así que solo se mira si está activada la búsqueda en la Librería de root.
     static func huerfanos() -> [Resto] {
         let (salida, _) = Admin.ejecutar("/usr/bin/sfltool dumpbtm 2>/dev/null",
-                                         motivo: "SinRastro necesita tu contraseña para revisar «Permitir en segundo plano».")
+                                         motivo: "Sweeep necesita tu contraseña para revisar «Permitir en segundo plano».")
         guard let salida else { return [] }
         var res: [Resto] = []
         var vistos = Set<String>()

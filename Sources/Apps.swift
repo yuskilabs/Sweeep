@@ -35,7 +35,7 @@ enum Apps {
             guard !vistos.contains(real) else { continue }
             vistos.insert(real)
             if esDelSistema(u) { continue }
-            if let a = info(u), a.bundleID.lowercased() != "com.yuskilabs.sinrastro" { res.append(a) }
+            if let a = info(u), a.bundleID.lowercased() != "com.yuskilabs.sweeep" { res.append(a) }
         }
         return res.sorted { $0.nombreVisible.localizedCaseInsensitiveCompare($1.nombreVisible) == .orderedAscending }
     }

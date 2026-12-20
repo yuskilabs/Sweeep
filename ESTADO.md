@@ -1,18 +1,19 @@
-# SinRastro: estado del proyecto
+# Sweeep: estado del proyecto
 
-Última actualización: 20/12/2026 · versión: **1.6**
+Última actualización: 20/12/2026 · versión: **2.0**
 
 ## Qué es
 
-Desinstalador para macOS de Alejandro (marca **yuskilabs**), al estilo de AppCleaner/Pearcleaner pero más completo en la detección. Swift + SwiftUI, sin Xcode, compilado en GitHub Actions. Todo va a la Papelera. No se queda en segundo plano ni vigila la Papelera.
+Desinstalador para macOS de Alejandro (antes **SinRastro**; renombrado en la 2.0) (marca **yuskilabs**), al estilo de AppCleaner/Pearcleaner pero más completo en la detección. Swift + SwiftUI, sin Xcode, compilado en GitHub Actions. Todo va a la Papelera. No se queda en segundo plano ni vigila la Papelera.
 
-- Repositorio: `yuskilabs/SinRastro` (público). Identificador: `com.yuskilabs.sinrastro`. Extensión del Finder: `com.yuskilabs.sinrastro.finder`.
+- Repositorio: `yuskilabs/SinRastro` (público; el usuario lo renombrará a `yuskilabs/Sweeep`, GitHub redirige los enlaces antiguos). Identificador: `com.yuskilabs.sweeep`. Extensión del Finder: `com.yuskilabs.sweeep.finder`. Enlaces `sweeep://`.
+- Hasta la 1.6 era SinRastro (`com.yuskilabs.sinrastro`). `Sources/Migracion.swift` trae una vez sus ajustes, exclusiones e historial. SinRastro no está excluido: Sweeep puede encontrar y borrar sus restos.
 - Mac del usuario: Apple Silicon, **macOS 27.3**.
 - Interfaz en español.
 
 ## Flujo de trabajo (cómo se compila y se entrega)
 
-1. Se sube el cambio a `main`. GitHub Actions (`.github/workflows/compilar.yml`, `macos-latest`) compila con `build.sh` (app + extensión Finder Sync), firma con el certificado estable y publica `SinRastro_vX.Y.Z.zip` en la rama **`app`**.
+1. Se sube el cambio a `main`. GitHub Actions (`.github/workflows/compilar.yml`, `macos-latest`) compila con `build.sh` (app + extensión Finder Sync), firma con el certificado estable y publica `Sweeep_vX.Y.Z.zip` en la rama **`app`**.
 2. El registro de compilación se publica en la rama **`registro`** (`build.log` y `ESTADO.txt` con éxito o fallo). Es la única forma de ver errores: desde la sesión de Claude no se pueden descargar los artefactos de Actions ni hay `gh` autenticado. El estado del run se consulta con la API pública: `curl -s https://api.github.com/repos/yuskilabs/SinRastro/actions/runs?per_page=1`.
 3. Entrega: `git clone --depth 1 -b app https://github.com/yuskilabs/SinRastro` y **mandar el zip por el chat**, con la versión en el nombre. No se usa la carpeta de Descargas ni los `.command`.
 4. El usuario descomprime y sustituye la app en Aplicaciones. Si Gatekeeper lo pide, «Abrir igualmente». El Acceso total al disco se conserva entre versiones gracias a la firma estable.
@@ -25,7 +26,7 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 
 ## Estructura del código
 
-- `Sources/App.swift`: arranque, ventana única, escena de Ajustes, apertura de apps y enlaces `sinrastro://`.
+- `Sources/App.swift`: arranque, ventana única, escena de Ajustes, apertura de apps y enlaces `sweeep://`.
 - `Sources/Store.swift`: estado de la interfaz (ObservableObject): lista de apps, selección múltiple, orden, análisis, borrado, huérfanos, historial y restaurar.
 - `Sources/Ajustes.swift` + `AjustesView.swift`: preferencias (UserDefaults) y panel de Ajustes.
 - `Sources/Apps.swift`: apps instaladas y su huella (Bundle ID, Team ID, App Groups, componentes internos, tamaño, último uso).
@@ -39,19 +40,21 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - `Sources/Borrador.swift`: mover a la Papelera, tccutil, pkgutil --forget, quitar del Dock y devolver a su sitio.
 - `Sources/Vistas.swift`: interfaz.
 - `FinderExt/`: extensión Finder Sync (menú contextual).
-- `assets/draw_icon.py`: genera icono, logos, logo con nombre y banner (Python + cairo). Fuente de la marca: Baloo 2, «Sin» en 500 y «Rastro» en 800 (`assets/fonts/BalooSR-*.ttf`, instancias estáticas, licencia OFL). Van dentro de la app y se registran al arrancar (`Marca.fuentes`); si fallan, se usa SF Rounded.
+- `assets/draw_icon.py`: genera icono, remolino (`Logo.png`), logo con nombre claro/oscuro, iconos del menú del Finder y banner (Python + cairo). Fuente de la marca: Poppins SemiBold (`assets/fonts/Poppins-SemiBold.ttf`, licencia OFL), va dentro de la app y se registra al arrancar (`Marca.fuentes`); si falla, se usa la del sistema en semibold.
+- `Sources/Migracion.swift`: migración única desde SinRastro.
 
 ## Decisiones y preferencias del usuario
 
 - Los restos dudosos van **marcados** por defecto. Solo se desmarca lo compartido con otra app instalada, lo de iCloud y lo informativo.
 - Nada de `@State` ni macros (`@Observable`, `#Preview`): en el Mac del usuario falló el plugin de macros con BrilloSolar. Todo el estado va en ObservableObject.
-- Administrador: `Admin.ejecutar` pide permiso una sola vez por sesión con Authorization Services (diálogo del sistema, admite Touch ID si macOS lo ofrece) y deja un bash de root abierto por una tubería solo con SinRastro (`AuthorizationExecuteWithPrivileges` por dlsym, arrancado con `zsh -p -c 'UID=0 && exec /bin/bash'`). Si no está disponible, vuelve a `do shell script … with administrator privileges`. Pedirlo «una vez para siempre» exigiría un helper privilegiado (necesita Developer ID de Apple) o guardar la contraseña: descartado de momento.
+- Administrador: `Admin.ejecutar` pide permiso una sola vez por sesión con Authorization Services (diálogo del sistema, admite Touch ID si macOS lo ofrece) y deja un bash de root abierto por una tubería solo con Sweeep (`AuthorizationExecuteWithPrivileges` por dlsym, arrancado con `zsh -p -c 'UID=0 && exec /bin/bash'`). Si no está disponible, vuelve a `do shell script … with administrator privileges`. Pedirlo «una vez para siempre» exigiría un helper privilegiado (necesita Developer ID de Apple) o guardar la contraseña: descartado de momento.
 - Huérfanos: solo identificadores con forma de Bundle ID (o contenedores «TEAMID.…» de desarrolladores sin apps instaladas) cuyo fabricante no tiene ninguna app ni paquete instalado. Agentes de launchd solo si su programa ya no existe. Protegidos: Apple, Atajos (`is.workflow.*`), Java y cachés de librerías internas (Branch, PLCrashReporter, Crashlytics…).
-- La marca va en la barra lateral, no en la barra de título (macOS 26 la mete en una píldora). Texto «Sin» + «Rastro» en turquesa con Baloo 2: «Sin» media y «Rastro» extranegrita (elegida por el usuario en una lámina de 8 fuentes; la negrita total de la 1.2.1 le pareció excesiva). Logo sin recuadro, recortado a su dibujo para que vaya pegado al texto, en versión clara u oscura según el modo.
-- Color de la marca: turquesa `#38D1B8` (en fondo claro `#1FA894`), fondo grafito `#2B2F3A`→`#16181E`.
-- Menú del Finder: una sola entrada «SinRastro» con el logo y submenú Desinstalar / Restablecer (extensión Finder Sync; se activa o desactiva en Ajustes con `pluginkit`). El icono del menú es el de la app (con recuadro) a 18 pt, en versión clara u oscura según el modo, con una marca simplificada para tamaños pequeños (`Resources/MenuClaro.png` / `MenuOscuro.png`).
+- La marca va en la barra lateral, no en la barra de título (macOS 26 la mete en una píldora). Desde la 2.0: remolino de seis brazos (elegido por el usuario a partir de su propia referencia) + «Sweeep» en Poppins SemiBold con las tres «e» en azul oscuro `#1F47D6`, azul `#0A84FF` y turquesa `#2FB3C8`. El remolino no lleva recuadro y vale para claro y oscuro.
+- Color de acento de la interfaz: azul `#0A84FF` (`Color.turquesa`, nombre heredado). Icono: recuadro grafito `#2C2E33`→`#131417` con el remolino.
+- Nombre: «Sweep» está muy usado por otros limpiadores de Mac; «Sweeep» (tres e) estaba prácticamente libre.
+- Menú del Finder: una sola entrada «Sweeep» con el logo y submenú Desinstalar / Restablecer (extensión Finder Sync; se activa o desactiva en Ajustes con `pluginkit`). El icono del menú es el de la app (con recuadro) a 18 pt, en versión clara u oscura según el modo, con una marca simplificada para tamaños pequeños (`Resources/MenuClaro.png` / `MenuOscuro.png`).
 
-## Funciones actuales (1.6)
+## Funciones actuales (2.0)
 
 - Desinstalar y Restablecer (borra datos y ajustes; deja la app), para una o varias apps.
 - Búsqueda en la Librería del usuario y del sistema, `/private/var/folders`, `/Users/Shared`, recibos .pkg, enlaces de terminal, iCloud Drive (sin marcar), permisos TCC, fichas de Homebrew, extensiones del sistema/red y VPN (informativas) y Librería de root (opcional, con contraseña).
@@ -61,7 +64,7 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - Homebrew: si la app es un cask instalado (Caskroom), resto «Desinstalar también de Homebrew» que ejecuta `brew uninstall --cask --force` como usuario al final del borrado.
 - Permisos delicados (Accesibilidad, Grabación de pantalla, Acceso total, etc.) se muestran aparte, solo informativos, con botón a su panel de Ajustes.
 - Historial con «Devolver a su sitio». Exclusiones. Lista ordenable por nombre, tamaño o último uso.
-- Registro en `~/Library/Logs/SinRastro.log`.
+- Registro en `~/Library/Logs/Sweeep.log`.
 
 ## Historial
 
@@ -73,12 +76,15 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - 1.3: contraseña de administrador una sola vez por sesión (con Touch ID si macOS lo ofrece), marca con Baloo 2 (Sin 500 / Rastro 800) dentro de la app, banner apaisado 1280×400 sin «yuskilabs».
 - 1.4: pestaña Limpieza (cachés, registros, instaladores en Descargas), desinstalar también de Homebrew, permisos delicados con enlace a Ajustes, logo con nombre en la pantalla inicial, texto de la barra lateral 2 pt más abajo.
 - 1.4.1: Limpieza afinada (sin cachés de macOS ni librerías, carpetas de fabricante como Compartido, bloques por tipo con icono de la app) y logo de yuskilabs al final del LÉEME (`assets/yuskilabs-claro.svg` / `-oscuro.svg`).
+- 2.0: **cambio de nombre a Sweeep**: identificador `com.yuskilabs.sweeep`, remolino nuevo, marca en Poppins con las tres «e» de colores, icono, banner y LÉEME nuevos, acento azul. Migra ajustes, exclusiones e historial de SinRastro. Hay que volver a dar Acceso total al disco y activar el menú del Finder.
 - 1.6: Limpieza con copias del iPhone/iPad, adjuntos de Mail y botón «Arreglar Abrir con»; contraseñas del llavero de la app (sin marcar); aviso de «Permitir en segundo plano» huérfanos.
 - 1.5: ajuste «Forzar el cierre» (apagado por defecto; 5 s y fuerza), conexiones con extensiones de navegador (también en Huérfanos), archivos ocultos de la carpeta de usuario, Daemon Containers y nuevas ubicaciones tras comparar con Pearcleaner: Audio CLAP/MAS, Automator, CoreImage, Dictionaries, Mail/Bundles, Safari/Extensions, FileProvider, /Users/Shared/Library, /Library/Filesystems, SecurityAgentPlugins, DirectoryServices, Image Capture, plugins de Avid/Digidesign/Final Cut, /Library/Receipts, /private/var/log, /private/tmp, /etc/paths.d, manpaths.d, newsyslog.d y /usr/local/{etc,share,var,opt}.
 - 1.4.3: Limpieza ya no cierra apps: las abiertas salen marcadas con «Está abierta» y una explicación al pie (se limpian igual). Quitado «Cerrar y limpiar». Al desinstalar/restablecer, la app principal ya no se fuerza a cerrar (puede tener cambios sin guardar): si no se cierra en 15 s, no se toca nada suyo y se avisa; los procesos auxiliares sí se fuerzan.
 - 1.4.2: botón «Cerrar y limpiar» en Limpieza para apps abiertas (cierra la app, mueve ese elemento a la Papelera y la vuelve a abrir). El desinstalador y Restablecer ya cerraban la app antes desde la 1.0/1.1.
 
 ## Pendiente de comprobar en el Mac
+
+- 2.0: que se migren ajustes e historial, que la marca (Poppins y «eee») se vea bien y alineada, icono y menú del Finder nuevos, y que Sweeep encuentre los restos del SinRastro viejo.
 
 - 1.6: llavero (puede pedir permiso al borrar), «Abrir con», copias del iPhone, sfltool dumpbtm.
 - 1.5: que los archivos ocultos y las nuevas ubicaciones no den falsos positivos; conexiones de navegador; forzar cierre.

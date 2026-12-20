@@ -1,8 +1,8 @@
 import Cocoa
 import FinderSync
 
-/// Extensión del Finder: clic derecho sobre una app › SinRastro › Desinstalar / Restablecer.
-/// Abre la app principal con un enlace sinrastro://accion?app=ruta
+/// Extensión del Finder: clic derecho sobre una app › Sweeep › Desinstalar / Restablecer.
+/// Abre la app principal con un enlace sweeep://accion?app=ruta
 @objc(FinderSync)
 final class FinderSync: FIFinderSync {
     override init() {
@@ -16,9 +16,9 @@ final class FinderSync: FIFinderSync {
         guard !apps.isEmpty else { return nil }
 
         let menu = NSMenu(title: "")
-        let principal = NSMenuItem(title: "SinRastro", action: nil, keyEquivalent: "")
+        let principal = NSMenuItem(title: "Sweeep", action: nil, keyEquivalent: "")
         principal.image = FinderSync.logo
-        let sub = NSMenu(title: "SinRastro")
+        let sub = NSMenu(title: "Sweeep")
 
         let d = NSMenuItem(title: apps.count > 1 ? "Desinstalar \(apps.count) apps…" : "Desinstalar…",
                            action: #selector(desinstalar(_:)), keyEquivalent: "")
@@ -44,7 +44,7 @@ final class FinderSync: FIFinderSync {
 
     private func abrir(_ accion: String) {
         var c = URLComponents()
-        c.scheme = "sinrastro"
+        c.scheme = "sweeep"
         c.host = accion
         c.queryItems = seleccion().map { URLQueryItem(name: "app", value: $0.path) }
         if let u = c.url { NSWorkspace.shared.open(u) }

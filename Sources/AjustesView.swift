@@ -18,7 +18,7 @@ struct AjustesView: View {
             Section("Finder") {
                 Toggle(isOn: $ajustes.menuFinder) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Menú «SinRastro» al hacer clic derecho sobre una app")
+                        Text("Menú «Sweeep» al hacer clic derecho sobre una app")
                         Text("Con dos opciones: Desinstalar y Restablecer.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
@@ -41,7 +41,7 @@ struct AjustesView: View {
                 Toggle(isOn: $ajustes.forzarCierre) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Forzar el cierre si la app no se cierra")
-                        Text("Si está apagado y la app pide guardar cambios, SinRastro espera 15 s y, si sigue abierta, no toca nada suyo. Si está encendido, la cierra a la fuerza a los 5 s y se pierde lo que no hayas guardado.")
+                        Text("Si está apagado y la app pide guardar cambios, Sweeep espera 15 s y, si sigue abierta, no toca nada suyo. Si está encendido, la cierra a la fuerza a los 5 s y se pierde lo que no hayas guardado.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
@@ -73,7 +73,7 @@ struct AjustesView: View {
                 Toggle(isOn: $ajustes.buscarEnRoot) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Buscar también en la Librería de root")
-                        Text("Donde escriben algunos servicios del sistema. Pide la contraseña una vez cada vez que abres SinRastro.")
+                        Text("Donde escriben algunos servicios del sistema. Pide la contraseña una vez cada vez que abres Sweeep.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
@@ -93,7 +93,7 @@ struct AjustesView: View {
 
             Section {
                 if ajustes.exclusiones.isEmpty {
-                    Text("Ninguna. SinRastro no tocará nunca lo que añadas aquí.")
+                    Text("Ninguna. Sweeep no tocará nunca lo que añadas aquí.")
                         .font(.callout).foregroundStyle(.secondary)
                 } else {
                     ForEach(ajustes.exclusiones, id: \.self) { ruta in

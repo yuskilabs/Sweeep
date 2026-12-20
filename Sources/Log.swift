@@ -1,10 +1,10 @@
 import Foundation
 
-/// Registro sencillo en ~/Library/Logs/SinRastro.log (para diagnosticar).
+/// Registro sencillo en ~/Library/Logs/Sweeep.log (para diagnosticar).
 enum Log {
     static let url = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Library/Logs/SinRastro.log")
-    private static let queue = DispatchQueue(label: "sinrastro.log")
+        .appendingPathComponent("Library/Logs/Sweeep.log")
+    private static let queue = DispatchQueue(label: "sweeep.log")
     private static let formatter: DateFormatter = {
         let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd HH:mm:ss.SSS"; return f
     }()

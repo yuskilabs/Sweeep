@@ -61,13 +61,14 @@ final class Store: ObservableObject {
     private var modoConfirmacion: Modo = .apps
     private var generacion = 0
     private var iconos: [String: NSImage] = [:]
-    private let cola = DispatchQueue(label: "sinrastro.trabajo", qos: .userInitiated)
+    private let cola = DispatchQueue(label: "sweeep.trabajo", qos: .userInitiated)
 
     init() {
+        Migracion.desdeSinRastro()
         cargarHistorial()
         comprobarAcceso()
         cargarApps()
-        Log.write("SinRastro \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?") abierto")
+        Log.write("Sweeep \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?") abierto")
     }
 
     // MARK: - Apps
@@ -197,7 +198,7 @@ final class Store: ObservableObject {
 
     func analizar(url: URL, accion nueva: Accion? = nil) { analizar(urls: [url], accion: nueva) }
 
-    /// sinrastro://desinstalar?app=/Applications/X.app  (lo usa el menú del Finder)
+    /// sweeep://desinstalar?app=/Applications/X.app  (lo usa el menú del Finder)
     func abrirEnlace(_ url: URL) {
         guard let c = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
         let accion: Accion = c.host == "restablecer" ? .restablecer : .desinstalar
@@ -276,7 +277,7 @@ final class Store: ObservableObject {
                 self.reconstruyendo = false
                 self.mensaje = Mensaje(titulo: ok ? "Hecho" : "No se pudo",
                                        texto: ok ? "Se ha reconstruido la lista de «Abrir con». El Finder se ha reiniciado; si aún ves apps borradas, reinicia el Mac."
-                                                 : "macOS no dejó reconstruir la lista de «Abrir con». Mira ~/Library/Logs/SinRastro.log.")
+                                                 : "macOS no dejó reconstruir la lista de «Abrir con». Mira ~/Library/Logs/Sweeep.log.")
             }
         }
     }
@@ -431,7 +432,7 @@ final class Store: ObservableObject {
     // MARK: - Guardar historial
 
     private var urlHistorial: URL {
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/SinRastro/historial.json")
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Sweeep/historial.json")
     }
 
     private func cargarHistorial() {

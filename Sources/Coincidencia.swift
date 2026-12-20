@@ -65,7 +65,7 @@ enum Coincidencia {
         "helper", "update", "updater", "agent", "daemon", "service", "data", "cache", "caches", "logs",
     ]
 
-    static let excluidos = ["com.apple.", "group.com.apple.", "com.yuskilabs.sinrastro"]
+    static let excluidos = ["com.apple.", "group.com.apple.", "com.yuskilabs.sweeep"]
 
     static let extensiones = [
         ".plist", ".savedstate", ".binarycookies", ".log", ".ips", ".crash", ".diag", ".hang", ".spin",

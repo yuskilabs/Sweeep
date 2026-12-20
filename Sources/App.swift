@@ -2,13 +2,13 @@ import SwiftUI
 import AppKit
 
 @main
-struct SinRastroApp: App {
+struct SweeepApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
     @StateObject private var store = Store.shared
     @StateObject private var ajustes = Ajustes.shared
 
     var body: some Scene {
-        Window("SinRastro", id: "principal") {
+        Window("Sweeep", id: "principal") {
             ContentView()
                 .environmentObject(store)
                 .environmentObject(ajustes)
@@ -32,9 +32,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if Ajustes.shared.usarHomebrew { Homebrew.cargar() }
     }
 
-    /// Apps soltadas sobre el icono del Dock, «Abrir con › SinRastro» y enlaces sinrastro:// del menú del Finder.
+    /// Apps soltadas sobre el icono del Dock, «Abrir con › Sweeep» y enlaces sweeep:// del menú del Finder.
     func application(_ application: NSApplication, open urls: [URL]) {
-        let enlaces = urls.filter { $0.scheme == "sinrastro" }
+        let enlaces = urls.filter { $0.scheme == "sweeep" }
         let archivos = urls.filter { $0.isFileURL }
         DispatchQueue.main.async {
             NSApp.activate(ignoringOtherApps: true)

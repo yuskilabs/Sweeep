@@ -7,16 +7,16 @@ import Security
 // MARK: - Ejecutar como administrador (una sola petición de contraseña por sesión)
 
 /// La primera vez que hace falta, pide permiso con el diálogo de autorización de macOS (que admite Touch ID
-/// cuando el sistema lo ofrece) y deja abierto un intérprete de root conectado solo a SinRastro por una tubería.
+/// cuando el sistema lo ofrece) y deja abierto un intérprete de root conectado solo a Sweeep por una tubería.
 /// Mientras la app siga abierta, el resto de operaciones de administrador ya no vuelven a pedir nada.
-/// Al cerrar SinRastro la tubería se cierra y ese intérprete termina. Si algo falla, se usa AppleScript como antes.
+/// Al cerrar Sweeep la tubería se cierra y ese intérprete termina. Si algo falla, se usa AppleScript como antes.
 enum Admin {
     static func q(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
 
     private static let lock = NSLock()
     private static var auth: AuthorizationRef?
     private static var tuberia: UnsafeMutablePointer<FILE>?
-    private static let marcaFin = "__SINRASTRO_FIN__:"
+    private static let marcaFin = "__SWEEEP_FIN__:"
 
     private typealias AEWP = @convention(c) (AuthorizationRef, UnsafePointer<CChar>, AuthorizationFlags,
                                              UnsafePointer<UnsafeMutablePointer<CChar>?>,
@@ -25,7 +25,7 @@ enum Admin {
     /// Ejecuta un script bash con privilegios. Devuelve la salida, o el código de error (-128 = cancelado).
     /// Se llama fuera del hilo principal.
     static func ejecutar(_ script: String, motivo: String) -> (salida: String?, error: Int?) {
-        let carpeta = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/SinRastro")
+        let carpeta = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Sweeep")
         try? FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
         let archivo = carpeta.appendingPathComponent("admin-\(UUID().uuidString.prefix(8)).sh")
         do {
@@ -105,7 +105,7 @@ enum Admin {
         }
         let aewp = unsafeBitCast(sym, to: AEWP.self)
         if auth == nil {
-            let motivo = "SinRastro necesita permiso de administrador para trabajar con archivos del sistema. Solo te lo pedirá una vez mientras la app esté abierta."
+            let motivo = "Sweeep necesita permiso de administrador para trabajar con archivos del sistema. Solo te lo pedirá una vez mientras la app esté abierta."
             var ref: AuthorizationRef?
             let estado: OSStatus = kAuthorizationRightExecute.withCString { nombre in
                 "prompt".withCString { clave in
@@ -204,7 +204,7 @@ enum Homebrew {
 
     static let api = URL(string: "https://formulae.brew.sh/api/cask.json")!
     static var cache: URL {
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Caches/com.yuskilabs.sinrastro/cask.json")
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Caches/com.yuskilabs.sweeep/cask.json")
     }
     private static let lock = NSLock()
     private static var indice: [String: Ficha] = [:]     // "spotify.app" → ficha
@@ -425,7 +425,7 @@ enum Root {
         for (c, _) in carpetas {
             s += "d=\(Admin.q(c)); [ -d \"$d\" ] && for f in \"$d\"/* \"$d\"/.[!.]*; do [ -e \"$f\" ] || continue; printf '%s\\t%s\\n' \"$(/usr/bin/du -sk \"$f\" 2>/dev/null | /usr/bin/cut -f1)\" \"$f\"; done\n"
         }
-        let (salida, _) = Admin.ejecutar(s, motivo: "SinRastro necesita tu contraseña para buscar restos en la Librería de root.")
+        let (salida, _) = Admin.ejecutar(s, motivo: "Sweeep necesita tu contraseña para buscar restos en la Librería de root.")
         var res: [(String, Int64)] = []
         for linea in (salida ?? "").split(whereSeparator: { $0 == "\n" || $0 == "\r" }) {
             let p = linea.split(separator: "\t", maxSplits: 1).map(String.init)

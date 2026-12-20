@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>SinRastro</string>
+    <string>Sweeep</string>
     <key>CFBundleDisplayName</key>
-    <string>SinRastro</string>
+    <string>Sweeep</string>
     <key>CFBundleIdentifier</key>
-    <string>com.yuskilabs.sinrastro.finder</string>
+    <string>com.yuskilabs.sweeep.finder</string>
     <key>CFBundleExecutable</key>
-    <string>SinRastroFinder</string>
+    <string>SweeepFinder</string>
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>CFBundleShortVersionString</key>

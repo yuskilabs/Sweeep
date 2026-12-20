@@ -57,28 +57,28 @@ jobs:
 
       - name: Comprobar la firma
         run: |
-          codesign --verify --verbose build/SinRastro.app
-          codesign -d -r- build/SinRastro.app
+          codesign --verify --verbose build/Sweeep.app
+          codesign -d -r- build/Sweeep.app
 
       - name: Empaquetar
         run: |
           VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Info.plist)
-          cd build && ditto -c -k --keepParent SinRastro.app "SinRastro_v${VERSION}.zip"
+          cd build && ditto -c -k --keepParent Sweeep.app "Sweeep_v${VERSION}.zip"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SinRastro
-          path: build/SinRastro_v*.zip
+          name: Sweeep
+          path: build/Sweeep_v*.zip
           retention-days: 30
 
       - name: Publicar en la rama «app» (última compilación)
         run: |
           VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Info.plist)
-          mkdir -p "$RUNNER_TEMP/app" && cp build/SinRastro_v*.zip "$RUNNER_TEMP/app/"
+          mkdir -p "$RUNNER_TEMP/app" && cp build/Sweeep_v*.zip "$RUNNER_TEMP/app/"
           cd "$RUNNER_TEMP/app"
-          echo "SinRastro v${VERSION} · commit ${GITHUB_SHA::7} · $(date -u +%Y-%m-%dT%H:%MZ)" > VERSION.txt
+          echo "Sweeep v${VERSION} · commit ${GITHUB_SHA::7} · $(date -u +%Y-%m-%dT%H:%MZ)" > VERSION.txt
           git init -q -b app
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git add -A && git commit -qm "SinRastro v${VERSION} (${GITHUB_SHA::7})"
+          git add -A && git commit -qm "Sweeep v${VERSION} (${GITHUB_SHA::7})"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" app

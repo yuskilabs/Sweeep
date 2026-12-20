@@ -1,10 +1,10 @@
 import Foundation
 import AppKit
 
-/// Preferencias de SinRastro (UserDefaults).
+/// Preferencias de Sweeep (UserDefaults).
 final class Ajustes: ObservableObject {
     static let shared = Ajustes()
-    static let idExtension = "com.yuskilabs.sinrastro.finder"
+    static let idExtension = "com.yuskilabs.sweeep.finder"
     private let d = UserDefaults.standard
     private var cargando = true
 
@@ -22,6 +22,7 @@ final class Ajustes: ObservableObject {
     @Published var actualizandoHomebrew = false
 
     init() {
+        Migracion.desdeSinRastro()
         func leer(_ k: String, _ def: Bool) -> Bool { d.object(forKey: k) == nil ? def : d.bool(forKey: k) }
         menuFinder = leer("menuFinder", true)
         quitarDelDock = leer("quitarDelDock", true)
@@ -50,7 +51,7 @@ final class Ajustes: ObservableObject {
         p.allowsMultipleSelection = true
         p.showsHiddenFiles = true
         p.prompt = "Excluir"
-        p.message = "Elige las carpetas o archivos que SinRastro no debe tocar nunca"
+        p.message = "Elige las carpetas o archivos que Sweeep no debe tocar nunca"
         p.directoryURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library")
         guard p.runModal() == .OK else { return }
         for u in p.urls where !exclusiones.contains(u.path) { exclusiones.append(u.path) }
@@ -60,7 +61,7 @@ final class Ajustes: ObservableObject {
     // MARK: - Menú contextual del Finder (extensión Finder Sync)
 
     var rutaExtension: String? {
-        Bundle.main.builtInPlugInsURL?.appendingPathComponent("SinRastroFinder.appex").path
+        Bundle.main.builtInPlugInsURL?.appendingPathComponent("SweeepFinder.appex").path
     }
 
     /// Registra la extensión y le aplica el ajuste guardado. Se llama al abrir la app.
@@ -78,7 +79,7 @@ final class Ajustes: ObservableObject {
             let (_, out) = Buscador.ejecutar("/usr/bin/pluginkit", ["-m", "-i", Ajustes.idExtension])
             let linea = out.trimmingCharacters(in: .whitespacesAndNewlines)
             let estado: String
-            if linea.isEmpty { estado = "macOS todavía no ha registrado la extensión. Abre SinRastro desde Aplicaciones." }
+            if linea.isEmpty { estado = "macOS todavía no ha registrado la extensión. Abre Sweeep desde Aplicaciones." }
             else if linea.hasPrefix("+") { estado = "Activo" }
             else if linea.hasPrefix("-") { estado = "Desactivado" }
             else { estado = "Pendiente: actívalo en Ajustes del Sistema › General › Elementos de inicio y extensiones" }

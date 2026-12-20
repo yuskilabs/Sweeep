@@ -1,6 +1,8 @@
-<p align="center"><img src="assets/banner.png" alt="SinRastro"></p>
+<p align="center"><img src="assets/banner.png" alt="Sweeep"></p>
 
-# SinRastro
+# Sweeep
+
+> Antes se llamaba **SinRastro**. La 2.0 trae sola tus ajustes, exclusiones e historial. Como el identificador es nuevo, hay que volver a dar el **Acceso total al disco** y activar el menú del Finder en Ajustes. Después puedes borrar SinRastro con el propio Sweeep, que también encuentra sus restos.
 
 Desinstalador sencillo para macOS. Borra una app y **todos** sus restos: contenedores, grupos de apps, agentes y servicios de arranque, preferencias, cachés, recibos de instalación y demás. También encuentra restos de apps que ya borraste.
 
@@ -18,11 +20,11 @@ Desinstalador sencillo para macOS. Borra una app y **todos** sus restos: contene
 - **Niveles de confianza**: *Seguro* (coincide el Bundle ID o un grupo de la app), *Probable* (mismo nombre o fabricante) y *Dudoso* (nombre parecido). Todos van marcados, salvo lo **compartido** con otra app instalada del mismo fabricante.
 - **Nunca borra nada del todo**: todo va a la Papelera. Lo que es del sistema se mueve con una sola petición de contraseña.
 - **Restablecer**: borra solo los datos y ajustes; la app se queda instalada como recién instalada.
-- **Menú contextual del Finder**: clic derecho sobre una app › SinRastro › Desinstalar o Restablecer (extensión Finder Sync, se activa o desactiva en Ajustes).
+- **Menú contextual del Finder**: clic derecho sobre una app › Sweeep › Desinstalar o Restablecer (extensión Finder Sync, se activa o desactiva en Ajustes).
 - **Varias apps a la vez** (⌘ clic en la lista) y lista ordenable por nombre, tamaño o último uso.
 - **Quita la app del Dock** al desinstalarla.
 - **Devolver a su sitio** desde el Historial, mientras siga en la Papelera.
-- **Exclusiones**: carpetas o archivos que SinRastro no tocará nunca.
+- **Exclusiones**: carpetas o archivos que Sweeep no tocará nunca.
 - **Restos huérfanos**: archivos, permisos de privacidad e ítems de inicio de apps que ya no están instaladas.
 - **Historial** de lo que se ha movido a la Papelera.
 - Puedes arrastrar una app a la ventana o al icono del Dock.
@@ -36,14 +38,14 @@ No se queda en segundo plano ni vigila la Papelera: la abres cuando quieres desi
 ## Permisos
 
 - **Acceso total al disco** (Ajustes del Sistema › Privacidad y seguridad): sin él no se pueden ver los contenedores ni los datos protegidos de otras apps. La app avisa y abre el panel.
-- **Gestión de apps**: macOS puede pedirlo la primera vez que SinRastro mueve una app a la Papelera.
+- **Gestión de apps**: macOS puede pedirlo la primera vez que Sweeep mueve una app a la Papelera.
 
 ## Compilación
 
-Cada cambio en `main` se compila en GitHub Actions (macOS). El zip (`SinRastro_vX.Y.Z.zip`) queda en la rama `app` y el registro de compilación en la rama `registro`. Para compilar en local hacen falta las Command Line Tools de Xcode:
+Cada cambio en `main` se compila en GitHub Actions (macOS). El zip (`Sweeep_vX.Y.Z.zip`) queda en la rama `app` y el registro de compilación en la rama `registro`. Para compilar en local hacen falta las Command Line Tools de Xcode:
 
 ```bash
-./build.sh        # crea build/SinRastro.app
+./build.sh        # crea build/Sweeep.app
 ```
 
 La app se firma con el mismo certificado propio y estable que BrilloSolar (secretos `SIGN_P12` y `SIGN_P12_PASSWORD`), para que macOS conserve los permisos entre versiones. Sin esos secretos se firma ad hoc.
@@ -52,13 +54,13 @@ La app se firma con el mismo certificado propio y estable que BrilloSolar (secre
 
 | Para fondos claros | Para fondos oscuros |
 |---|---|
-| <img src="assets/sinrastro-claro.png" width="320"> | <img src="assets/sinrastro-oscuro.png" width="320"> |
+| <img src="assets/sweeep-claro.png" width="320"> | <img src="assets/sweeep-oscuro.png" width="320"> |
 
-Los recursos (icono, logo sin recuadro en dos versiones, logo con nombre y banner) se generan con `assets/draw_icon.py`.
+El remolino vale para fondos claros y oscuros; las tres «e» llevan sus colores (`#1F47D6`, `#0A84FF`, `#2FB3C8`). Fuente: Poppins SemiBold (OFL). Los recursos (icono, remolino, logo con nombre, iconos del menú y banner) se generan con `assets/draw_icon.py`.
 
 ## Diagnóstico
 
-La app escribe un registro en `~/Library/Logs/SinRastro.log`.
+La app escribe un registro en `~/Library/Logs/Sweeep.log`.
 
 ---
 

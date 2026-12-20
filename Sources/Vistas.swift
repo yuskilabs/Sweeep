@@ -4,19 +4,20 @@ import CoreText
 import UniformTypeIdentifiers
 
 extension Color {
-    /// El turquesa del icono.
-    static let turquesa = Color(red: 0.22, green: 0.82, blue: 0.72)
+    /// Color de acento (el azul del remolino). Se llama «turquesa» por herencia de SinRastro.
+    static let turquesa = Color(red: 0.04, green: 0.52, blue: 1.0)
+    static let marcaAzulOscuro = Color(red: 0.12, green: 0.28, blue: 0.84)
+    static let marcaAzul = Color(red: 0.04, green: 0.52, blue: 1.0)
+    static let marcaTurquesa = Color(red: 0.18, green: 0.70, blue: 0.78)
 }
 
-/// Logo sin recuadro, en su versión para fondo claro u oscuro. `tamano` es el alto; el ancho sale de la proporción del dibujo.
+/// El remolino sin recuadro (vale para fondo claro y oscuro). `tamano` es el alto.
 struct Logo: View {
-    @Environment(\.colorScheme) var esquema
     var tamano: CGFloat = 24
 
     var body: some View {
-        let nombre = esquema == .dark ? "LogoOscuro" : "LogoClaro"
-        return Group {
-            if let img = NSImage(named: nombre) {
+        Group {
+            if let img = NSImage(named: "Logo") {
                 Image(nsImage: img).resizable().interpolation(.high).antialiased(true)
                     .aspectRatio(contentMode: .fit)
             } else {
@@ -28,27 +29,25 @@ struct Logo: View {
     }
 }
 
-/// «SinRastro» con el logo, como en la marca: Baloo 2, «Sin» en 500 y «Rastro» en 800.
+/// «Sweeep» con el remolino, como en la marca: Poppins SemiBold y las tres «e» en los colores del remolino.
 struct Marca: View {
-    /// Registra las fuentes de la marca que van dentro de la app (una sola vez).
+    /// Registra la fuente de la marca que va dentro de la app (una sola vez).
     static let fuentes: Bool = {
-        var ok = true
-        for n in ["BalooSR-Medium", "BalooSR-ExtraBold"] {
-            if let u = Bundle.main.url(forResource: n, withExtension: "ttf") {
-                ok = CTFontManagerRegisterFontsForURL(u as CFURL, .process, nil) && ok
-            } else { ok = false }
-        }
-        return ok
+        guard let u = Bundle.main.url(forResource: "Poppins-SemiBold", withExtension: "ttf") else { return false }
+        return CTFontManagerRegisterFontsForURL(u as CFURL, .process, nil)
     }()
 
+    var tamano: CGFloat = 24
+
     var body: some View {
-        let hay = Marca.fuentes
-        return HStack(alignment: .center, spacing: 3) {
-            Logo(tamano: 32)
-            (Text("Sin").font(hay ? .custom("BalooSR-Medium", size: 27) : .system(size: 24, weight: .medium, design: .rounded))
-             + Text("Rastro").foregroundColor(.turquesa)
-                .font(hay ? .custom("BalooSR-ExtraBold", size: 27) : .system(size: 24, weight: .heavy, design: .rounded)))
-                .offset(y: 2)   // Baloo queda algo alta respecto al dibujo del logo
+        let f: Font = Marca.fuentes ? .custom("Poppins-SemiBold", size: tamano) : .system(size: tamano, weight: .semibold)
+        return HStack(alignment: .center, spacing: tamano * 0.3) {
+            Logo(tamano: tamano * 1.25)
+            (Text("Sw").font(f)
+             + Text("e").font(f).foregroundColor(.marcaAzulOscuro)
+             + Text("e").font(f).foregroundColor(.marcaAzul)
+             + Text("e").font(f).foregroundColor(.marcaTurquesa)
+             + Text("p").font(f))
         }
     }
 }
@@ -161,7 +160,7 @@ struct BarraLateral: View {
                              texto: "Busca restos de apps que ya no están instaladas, por ejemplo las que borraste arrastrándolas a la Papelera.")
             } else {
                 TextoLateral(icono: "clock.arrow.circlepath",
-                             texto: "Lo que SinRastro ha movido a la Papelera. Mientras no la vacíes, puedes devolverlo a su sitio.")
+                             texto: "Lo que Sweeep ha movido a la Papelera. Mientras no la vacíes, puedes devolverlo a su sitio.")
             }
             BotonAjustes()
                 .padding(10)
@@ -358,7 +357,7 @@ struct MarcaCompleta: View {
     var alto: CGFloat = 90
 
     var body: some View {
-        let nombre = esquema == .dark ? "SinRastroOscuro" : "SinRastroClaro"
+        let nombre = esquema == .dark ? "SweeepOscuro" : "SweeepClaro"
         return Group {
             if let img = NSImage(named: nombre) {
                 Image(nsImage: img).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
@@ -377,7 +376,7 @@ struct Bienvenida: View {
             MarcaCompleta(alto: 92)
                 .padding(.bottom, 10)
             Text("Elige una o varias apps, o arrástralas aquí").font(.title3)
-            Text("SinRastro busca sus preferencias, contenedores, agentes de arranque, cachés, permisos, recibos de instalación y demás restos, y lo manda todo a la Papelera.")
+            Text("Sweeep busca sus preferencias, contenedores, agentes de arranque, cachés, permisos, recibos de instalación y demás restos, y lo manda todo a la Papelera.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -821,7 +820,7 @@ struct VistaHistorial: View {
             .padding(16)
             Divider()
             if store.historial.isEmpty {
-                VStack { Spacer(); Text("Todavía no has desinstalado nada con SinRastro.").foregroundStyle(.secondary); Spacer() }
+                VStack { Spacer(); Text("Todavía no has desinstalado nada con Sweeep.").foregroundStyle(.secondary); Spacer() }
                     .frame(maxWidth: .infinity)
             } else {
                 List {
@@ -867,7 +866,7 @@ struct FilaHistorial: View {
                         Label("Devolver a su sitio", systemImage: "arrow.uturn.backward")
                     }
                     .disabled(!restaurable || store.borrando)
-                    .help(restaurable ? "Saca de la Papelera lo que movió SinRastro y lo deja donde estaba" : "Ya no está en la Papelera")
+                    .help(restaurable ? "Saca de la Papelera lo que movió Sweeep y lo deja donde estaba" : "Ya no está en la Papelera")
                 }
             }
         }

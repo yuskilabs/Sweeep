@@ -82,7 +82,7 @@ enum Borrador {
 
         for r in casks {
             if Homebrew.desinstalar(r.cask!) { res.movidos.append(r) }
-            else { res.fallos.append((r, "brew uninstall --cask no terminó bien (mira ~/Library/Logs/SinRastro.log)")) }
+            else { res.fallos.append((r, "brew uninstall --cask no terminó bien (mira ~/Library/Logs/Sweeep.log)")) }
         }
 
         // Que macOS olvide las preferencias que tenía en memoria (si no, la app podría volver a escribirlas).
@@ -155,7 +155,7 @@ enum Borrador {
             }
         }
 
-        let (salida, codigo) = Admin.ejecutar(s, motivo: "SinRastro necesita tu contraseña para mover a la Papelera archivos del sistema.")
+        let (salida, codigo) = Admin.ejecutar(s, motivo: "Sweeep necesita tu contraseña para mover a la Papelera archivos del sistema.")
         if let codigo {
             if codigo == -128 { res.cancelado = true }
             let texto = codigo == -128 ? "Cancelaste la contraseña" : "No se pudo obtener permiso de administrador"
@@ -217,7 +217,7 @@ enum Borrador {
             for (de, a) in admin {
                 s += "/bin/mkdir -p \(q(URL(fileURLWithPath: a).deletingLastPathComponent().path)) && /bin/mv \(q(de)) \(q(a)) && echo OK || echo FALLO\n"
             }
-            let (salida, _) = Admin.ejecutar(s, motivo: "SinRastro necesita tu contraseña para devolver archivos del sistema a su sitio.")
+            let (salida, _) = Admin.ejecutar(s, motivo: "Sweeep necesita tu contraseña para devolver archivos del sistema a su sitio.")
             let lineas = (salida ?? "").split(whereSeparator: { $0 == "\n" || $0 == "\r" })
             let oks = lineas.filter { $0 == "OK" }.count
             r.devueltos += oks

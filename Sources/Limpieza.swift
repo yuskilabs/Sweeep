@@ -64,8 +64,8 @@ enum Limpieza {
 
         func dueno(_ nombre: String) -> Dueno? {
             let l = nombre.lowercased()
-            let propio = (Bundle.main.bundleIdentifier ?? "com.yuskilabs.sinrastro").lowercased()
-            if l.hasPrefix("com.apple.") || l.hasPrefix(propio) || l == "sinrastro" { return nil }
+            let propio = (Bundle.main.bundleIdentifier ?? "com.yuskilabs.sweeep").lowercased()
+            if l.hasPrefix("com.apple.") || l.hasPrefix(propio) || l == "sweeep" { return nil }
             if Limpieza.librerias.contains(where: { l == $0 || l.hasPrefix($0 + ".") }) { return nil }
             if let a = porID[l] { return .app(a, abierta: abierta(a)) }
             if let par = porID.first(where: { l.hasPrefix($0.key + ".") }) { return .app(par.value, abierta: abierta(par.value)) }
@@ -120,7 +120,7 @@ enum Limpieza {
         }
         for u in contenido(home + "/Library/Logs") {
             let n = u.lastPathComponent
-            if n == "DiagnosticReports" || n == "SinRastro.log" { continue }
+            if n == "DiagnosticReports" || n == "Sweeep.log" { continue }
             anadir(u, .registros, id: n.replacingOccurrences(of: ".log", with: ""), grupo: grupoRegistros, motivo: "Registro de la app")
         }
         // Informes de fallos de apps instaladas (los de macOS se dejan)
