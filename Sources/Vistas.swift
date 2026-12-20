@@ -29,26 +29,13 @@ struct Logo: View {
     }
 }
 
-/// «Sweeep» con el remolino, como en la marca: Poppins SemiBold y las tres «e» en los colores del remolino.
+/// «Sweeep» con el remolino, como en la marca. Va como imagen (versión clara u oscura) porque
+/// las tres «e» son un trazo enlazado dibujado a mano que ninguna fuente tiene.
 struct Marca: View {
-    /// Registra la fuente de la marca que va dentro de la app (una sola vez).
-    static let fuentes: Bool = {
-        guard let u = Bundle.main.url(forResource: "Poppins-SemiBold", withExtension: "ttf") else { return false }
-        return CTFontManagerRegisterFontsForURL(u as CFURL, .process, nil)
-    }()
-
     var tamano: CGFloat = 24
 
     var body: some View {
-        let f: Font = Marca.fuentes ? .custom("Poppins-SemiBold", size: tamano) : .system(size: tamano, weight: .semibold)
-        return HStack(alignment: .center, spacing: tamano * 0.3) {
-            Logo(tamano: tamano * 1.25)
-            (Text("Sw").font(f)
-             + Text("e").font(f).foregroundColor(.marcaAzulOscuro)
-             + Text("e").font(f).foregroundColor(.marcaAzul)
-             + Text("e").font(f).foregroundColor(.marcaTurquesa)
-             + Text("p").font(f))
-        }
+        MarcaCompleta(alto: tamano * 1.4)
     }
 }
 

@@ -56,7 +56,7 @@ La app se firma con el mismo certificado propio y estable que BrilloSolar (secre
 |---|---|
 | <img src="assets/sweeep-claro.png" width="320"> | <img src="assets/sweeep-oscuro.png" width="320"> |
 
-El remolino vale para fondos claros y oscuros; las tres «e» llevan sus colores (`#1F47D6`, `#0A84FF`, `#2FB3C8`). Fuente: Poppins SemiBold (OFL). Los recursos (icono, remolino, logo con nombre, iconos del menú y banner) se generan con `assets/draw_icon.py`.
+El remolino vale para fondos claros y oscuros. Las tres «e» son un solo trazo enlazado con degradado (`#1F47D6` → `#0A84FF` → `#2FB3C8`). Fuente: Baloo 2 Medium (OFL). Los recursos (icono, remolino, logo con nombre, iconos del menú y banner) se generan con `assets/draw_icon.py`.
 
 ## Diagnóstico
 

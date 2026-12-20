@@ -1,6 +1,6 @@
 # Sweeep: estado del proyecto
 
-Última actualización: 20/12/2026 · versión: **2.0**
+Última actualización: 20/12/2026 · versión: **2.1**
 
 ## Qué es
 
@@ -40,7 +40,7 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - `Sources/Borrador.swift`: mover a la Papelera, tccutil, pkgutil --forget, quitar del Dock y devolver a su sitio.
 - `Sources/Vistas.swift`: interfaz.
 - `FinderExt/`: extensión Finder Sync (menú contextual).
-- `assets/draw_icon.py`: genera icono, remolino (`Logo.png`), logo con nombre claro/oscuro, iconos del menú del Finder y banner (Python + cairo). Fuente de la marca: Poppins SemiBold (`assets/fonts/Poppins-SemiBold.ttf`, licencia OFL), va dentro de la app y se registra al arrancar (`Marca.fuentes`); si falla, se usa la del sistema en semibold.
+- `assets/draw_icon.py`: genera icono, remolino (`Logo.png`), logo con nombre claro/oscuro, iconos del menú del Finder y banner (Python + cairo). Fuente de la marca: Baloo 2 Medium (`assets/fonts/Baloo2-Medium.ttf`, licencia OFL), solo para generar las imágenes. Las «eee» son un trazo enlazado dibujado con curvas (`eee()`), con degradado. En la app la marca va como imagen (`SweeepClaro/Oscuro.png`).
 - `Sources/Migracion.swift`: migración única desde SinRastro.
 
 ## Decisiones y preferencias del usuario
@@ -49,12 +49,12 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - Nada de `@State` ni macros (`@Observable`, `#Preview`): en el Mac del usuario falló el plugin de macros con BrilloSolar. Todo el estado va en ObservableObject.
 - Administrador: `Admin.ejecutar` pide permiso una sola vez por sesión con Authorization Services (diálogo del sistema, admite Touch ID si macOS lo ofrece) y deja un bash de root abierto por una tubería solo con Sweeep (`AuthorizationExecuteWithPrivileges` por dlsym, arrancado con `zsh -p -c 'UID=0 && exec /bin/bash'`). Si no está disponible, vuelve a `do shell script … with administrator privileges`. Pedirlo «una vez para siempre» exigiría un helper privilegiado (necesita Developer ID de Apple) o guardar la contraseña: descartado de momento.
 - Huérfanos: solo identificadores con forma de Bundle ID (o contenedores «TEAMID.…» de desarrolladores sin apps instaladas) cuyo fabricante no tiene ninguna app ni paquete instalado. Agentes de launchd solo si su programa ya no existe. Protegidos: Apple, Atajos (`is.workflow.*`), Java y cachés de librerías internas (Branch, PLCrashReporter, Crashlytics…).
-- La marca va en la barra lateral, no en la barra de título (macOS 26 la mete en una píldora). Desde la 2.0: remolino de seis brazos (elegido por el usuario a partir de su propia referencia) + «Sweeep» en Poppins SemiBold con las tres «e» en azul oscuro `#1F47D6`, azul `#0A84FF` y turquesa `#2FB3C8`. El remolino no lleva recuadro y vale para claro y oscuro.
-- Color de acento de la interfaz: azul `#0A84FF` (`Color.turquesa`, nombre heredado). Icono: recuadro grafito `#2C2E33`→`#131417` con el remolino.
+- La marca va en la barra lateral, no en la barra de título (macOS 26 la mete en una píldora). Desde la 2.1, réplica del logo que dio el usuario: remolino redondo de seis medias lunas (arcos de circunferencia descentrados, exteriores turquesa→azul encima de las interiores azul oscuro→azul) + «Sw» y «p» en Baloo 2 Medium (más fina que la Bold, a petición suya) y las tres «e» como un solo trazo enlazado tipo manuscrito con degradado azul oscuro `#1F47D6` → azul `#0A84FF` → turquesa `#2FB3C8`. El remolino no lleva recuadro y vale para claro y oscuro.
+- Color de acento de la interfaz: azul `#0A84FF` (`Color.turquesa`, nombre heredado). Icono: recuadro **claro** (`#FFFFFF`→`#E8E9EE`) con el remolino (el usuario lo quiere claro por defecto). El menú del Finder sigue cambiando claro/oscuro según el modo.
 - Nombre: «Sweep» está muy usado por otros limpiadores de Mac; «Sweeep» (tres e) estaba prácticamente libre.
 - Menú del Finder: una sola entrada «Sweeep» con el logo y submenú Desinstalar / Restablecer (extensión Finder Sync; se activa o desactiva en Ajustes con `pluginkit`). El icono del menú es el de la app (con recuadro) a 18 pt, en versión clara u oscura según el modo, con una marca simplificada para tamaños pequeños (`Resources/MenuClaro.png` / `MenuOscuro.png`).
 
-## Funciones actuales (2.0)
+## Funciones actuales (2.1)
 
 - Desinstalar y Restablecer (borra datos y ajustes; deja la app), para una o varias apps.
 - Búsqueda en la Librería del usuario y del sistema, `/private/var/folders`, `/Users/Shared`, recibos .pkg, enlaces de terminal, iCloud Drive (sin marcar), permisos TCC, fichas de Homebrew, extensiones del sistema/red y VPN (informativas) y Librería de root (opcional, con contraseña).
@@ -76,6 +76,7 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - 1.3: contraseña de administrador una sola vez por sesión (con Touch ID si macOS lo ofrece), marca con Baloo 2 (Sin 500 / Rastro 800) dentro de la app, banner apaisado 1280×400 sin «yuskilabs».
 - 1.4: pestaña Limpieza (cachés, registros, instaladores en Descargas), desinstalar también de Homebrew, permisos delicados con enlace a Ajustes, logo con nombre en la pantalla inicial, texto de la barra lateral 2 pt más abajo.
 - 1.4.1: Limpieza afinada (sin cachés de macOS ni librerías, carpetas de fabricante como Compartido, bloques por tipo con icono de la app) y logo de yuskilabs al final del LÉEME (`assets/yuskilabs-claro.svg` / `-oscuro.svg`).
+- 2.1: marca rehecha como el logo del usuario: remolino más redondo, «eee» enlazadas en un solo trazo, Baloo 2 Medium e icono claro. La marca de la app pasa a ser imagen.
 - 2.0: **cambio de nombre a Sweeep**: identificador `com.yuskilabs.sweeep`, remolino nuevo, marca en Poppins con las tres «e» de colores, icono, banner y LÉEME nuevos, acento azul. Migra ajustes, exclusiones e historial de SinRastro. Hay que volver a dar Acceso total al disco y activar el menú del Finder.
 - 1.6: Limpieza con copias del iPhone/iPad, adjuntos de Mail y botón «Arreglar Abrir con»; contraseñas del llavero de la app (sin marcar); aviso de «Permitir en segundo plano» huérfanos.
 - 1.5: ajuste «Forzar el cierre» (apagado por defecto; 5 s y fuerza), conexiones con extensiones de navegador (también en Huérfanos), archivos ocultos de la carpeta de usuario, Daemon Containers y nuevas ubicaciones tras comparar con Pearcleaner: Audio CLAP/MAS, Automator, CoreImage, Dictionaries, Mail/Bundles, Safari/Extensions, FileProvider, /Users/Shared/Library, /Library/Filesystems, SecurityAgentPlugins, DirectoryServices, Image Capture, plugins de Avid/Digidesign/Final Cut, /Library/Receipts, /private/var/log, /private/tmp, /etc/paths.d, manpaths.d, newsyslog.d y /usr/local/{etc,share,var,opt}.
@@ -84,6 +85,7 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 
 ## Pendiente de comprobar en el Mac
 
+- 2.1: marca en la barra lateral y Ajustes (imagen), icono claro en el Dock y Finder.
 - 2.0: que se migren ajustes e historial, que la marca (Poppins y «eee») se vea bien y alineada, icono y menú del Finder nuevos, y que Sweeep encuentre los restos del SinRastro viejo.
 
 - 1.6: llavero (puede pedir permiso al borrar), «Abrir con», copias del iPhone, sfltool dumpbtm.
