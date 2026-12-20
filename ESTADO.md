@@ -88,6 +88,8 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 
 ## Pendiente de comprobar en el Mac
 
+- Probado 20/12 (2.1.x): restos de SinRastro bien detectados; Huérfanos limpio tras quitar los permisos huérfanos con `tccutil reset Accessibility/ListenEvent` (única forma sin desactivar SIP).
+
 - 2.1: marca en la barra lateral y Ajustes (imagen), icono claro en el Dock y Finder.
 - 2.0: que se migren ajustes e historial, que la marca (Poppins y «eee») se vea bien y alineada, icono y menú del Finder nuevos, y que Sweeep encuentre los restos del SinRastro viejo.
 
