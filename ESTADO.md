@@ -4,38 +4,72 @@
 
 ## Qué es
 
-Desinstalador para macOS (Swift + SwiftUI, sin Xcode), al estilo de AppCleaner/Pearcleaner pero más completo en la detección: Bundle ID, Team ID, App Groups, componentes internos, agentes de arranque, recibos .pkg y restos huérfanos. Todo va a la Papelera. Sin proceso en segundo plano.
+Desinstalador para macOS de Alejandro (marca **yuskilabs**), al estilo de AppCleaner/Pearcleaner pero más completo en la detección. Swift + SwiftUI, sin Xcode, compilado en GitHub Actions. Todo va a la Papelera. No se queda en segundo plano ni vigila la Papelera.
 
-- Repositorio: `yuskilabs/sinrastro` (público). Identificador: `com.yuskilabs.sinrastro`.
-- Mac: Apple Silicon, macOS 27.3.
+- Repositorio: `yuskilabs/SinRastro` (público). Identificador: `com.yuskilabs.sinrastro`. Extensión del Finder: `com.yuskilabs.sinrastro.finder`.
+- Mac del usuario: Apple Silicon, **macOS 27.3**.
+- Interfaz en español.
 
-## Cómo se compila y se entrega
+## Flujo de trabajo (cómo se compila y se entrega)
 
-1. Cambio en `main` → GitHub Actions compila con `build.sh` (app + extensión Finder Sync), firma con el certificado estable y publica `SinRastro_vX.Y.Z.zip` en la rama **`app`**. El registro de compilación se publica en la rama **`registro`** (los artefactos de Actions no se pueden descargar desde la sesión).
-2. Desde la sesión de Claude: `git clone --depth 1 -b app https://github.com/yuskilabs/SinRastro` y **enviar el zip por el chat** (decisión del usuario, 20/12/2026). Ya no se usa la carpeta de Descargas.
-3. Primera apertura con «Abrir igualmente» si Gatekeeper lo pide; Acceso total al disco (se conserva entre versiones gracias a la firma estable).
+1. Se sube el cambio a `main`. GitHub Actions (`.github/workflows/compilar.yml`, `macos-latest`) compila con `build.sh` (app + extensión Finder Sync), firma con el certificado estable y publica `SinRastro_vX.Y.Z.zip` en la rama **`app`**.
+2. El registro de compilación se publica en la rama **`registro`** (`build.log` y `ESTADO.txt` con éxito o fallo). Es la única forma de ver errores: desde la sesión de Claude no se pueden descargar los artefactos de Actions ni hay `gh` autenticado. El estado del run se consulta con la API pública: `curl -s https://api.github.com/repos/yuskilabs/SinRastro/actions/runs?per_page=1`.
+3. Entrega: `git clone --depth 1 -b app https://github.com/yuskilabs/SinRastro` y **mandar el zip por el chat**, con la versión en el nombre. No se usa la carpeta de Descargas ni los `.command`.
+4. El usuario descomprime y sustituye la app en Aplicaciones. Si Gatekeeper lo pide, «Abrir igualmente». El Acceso total al disco se conserva entre versiones gracias a la firma estable.
+
+Versiones: cambio muy pequeño → tercer número (1.2.1); mediano → segundo (1.3); muy grande → primero (2.0). Subir `CFBundleShortVersionString` y `CFBundleVersion` en `Info.plist` (la extensión copia la versión en `build.sh`). Actualizar también este archivo y el LÉEME en cada versión.
 
 ## Firma
 
-Mismo certificado autofirmado que BrilloSolar («BrilloSolar Yuskilabs»). Secretos del repositorio: `SIGN_P12` y `SIGN_P12_PASSWORD` (los pone el usuario a mano). Sin ellos se firma ad hoc y el Acceso total al disco se pierde en cada versión.
+Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuskilabs», válido hasta 2046). Secretos del repositorio: `SIGN_P12` y `SIGN_P12_PASSWORD` (los puso el usuario a mano; Claude no puede crearlos). El certificado público está en `assets/firma-yuskilabs.cer.pem`. Sin los secretos se firma ad hoc y el Acceso total al disco se pierde en cada versión. La extensión se firma primero, con `FinderExt/Finder.entitlements` (sandbox).
 
-## Decisiones
+## Estructura del código
 
-- Los restos dudosos van **marcados** por defecto (petición del usuario). Solo se desmarca lo compartido con otra app instalada del mismo fabricante.
-- No se usa `@State` ni macros (en el Mac del usuario fallaba el plugin de macros con BrilloSolar): todo el estado está en `Store` (ObservableObject).
+- `Sources/App.swift`: arranque, ventana única, escena de Ajustes, apertura de apps y enlaces `sinrastro://`.
+- `Sources/Store.swift`: estado de la interfaz (ObservableObject): lista de apps, selección múltiple, orden, análisis, borrado, huérfanos, historial y restaurar.
+- `Sources/Ajustes.swift` + `AjustesView.swift`: preferencias (UserDefaults) y panel de Ajustes.
+- `Sources/Apps.swift`: apps instaladas y su huella (Bundle ID, Team ID, App Groups, componentes internos, tamaño, último uso).
+- `Sources/Coincidencia.swift`: comparación de nombres con la huella y niveles de confianza (Seguro, Probable, Dudoso, Compartido).
+- `Sources/Buscador.swift`: ubicaciones donde buscar, recibos .pkg, enlaces de terminal, iCloud, permisos TCC, tamaños.
+- `Sources/Huerfanos.swift`: restos de apps desinstaladas (archivos, permisos, ítems de inicio, root).
+- `Sources/Extras.swift`: administrador (AppleScript con contraseña), Homebrew, Librería de root, extensiones del sistema y VPN, Dock, último uso e ítems de inicio.
+- `Sources/Borrador.swift`: mover a la Papelera, tccutil, pkgutil --forget, quitar del Dock y devolver a su sitio.
+- `Sources/Vistas.swift`: interfaz.
+- `FinderExt/`: extensión Finder Sync (menú contextual).
+- `assets/draw_icon.py`: genera icono, logos, logo con nombre y banner (Python + cairo, fuente Inter Display).
+
+## Decisiones y preferencias del usuario
+
+- Los restos dudosos van **marcados** por defecto. Solo se desmarca lo compartido con otra app instalada, lo de iCloud y lo informativo.
+- Nada de `@State` ni macros (`@Observable`, `#Preview`): en el Mac del usuario falló el plugin de macros con BrilloSolar. Todo el estado va en ObservableObject.
 - Lo del sistema se mueve a `~/.Trash` con un único `do shell script … with administrator privileges`.
-- Huérfanos: solo identificadores con forma de Bundle ID (o contenedores «TEAMID.…» de desarrolladores sin apps instaladas) cuyo fabricante no tiene ninguna app ni paquete instalado. Agentes de launchd solo si su programa ya no existe.
+- Huérfanos: solo identificadores con forma de Bundle ID (o contenedores «TEAMID.…» de desarrolladores sin apps instaladas) cuyo fabricante no tiene ninguna app ni paquete instalado. Agentes de launchd solo si su programa ya no existe. Protegidos: Apple, Atajos (`is.workflow.*`), Java y cachés de librerías internas (Branch, PLCrashReporter, Crashlytics…).
+- La marca va en la barra lateral, no en la barra de título (macOS 26 la mete en una píldora). Texto «Sin» + «Rastro» en turquesa, peso medio, sin negrita. Logo sin recuadro en versión clara u oscura según el modo.
+- Color de la marca: turquesa `#38D1B8` (en fondo claro `#1FA894`), fondo grafito `#2B2F3A`→`#16181E`.
+- Menú del Finder: una sola entrada «SinRastro» con el logo y submenú Desinstalar / Restablecer (extensión Finder Sync; se activa o desactiva en Ajustes con `pluginkit`).
+
+## Funciones actuales (1.2)
+
+- Desinstalar y Restablecer (borra datos y ajustes; deja la app), para una o varias apps.
+- Búsqueda en la Librería del usuario y del sistema, `/private/var/folders`, `/Users/Shared`, recibos .pkg, enlaces de terminal, iCloud Drive (sin marcar), permisos TCC, fichas de Homebrew, extensiones del sistema/red y VPN (informativas) y Librería de root (opcional, con contraseña).
+- Agentes de arranque detenidos con `launchctl bootout`. Reinicio de `cfprefsd` tras borrar preferencias. Quitar del Dock.
+- Huérfanos: archivos, permisos de privacidad e ítems de inicio.
+- Historial con «Devolver a su sitio». Exclusiones. Lista ordenable por nombre, tamaño o último uso.
+- Registro en `~/Library/Logs/SinRastro.log`.
 
 ## Historial
 
-- 1.0: desinstalador completo (huella de la app, búsqueda en la Librería del usuario y del sistema, recibos .pkg, agentes de arranque, niveles de confianza, Papelera, historial) y búsqueda de restos huérfanos.
+- 1.0: desinstalador completo y huérfanos.
+- 1.0.1: protegidos Atajos de Apple, Java y cachés de librerías en los huérfanos. Probado por el usuario: encuentra más restos que AppCleaner.
+- 1.1: Restablecer, menú del Finder (Servicios), barra inferior y título rediseñados, nuevos rastros (TCC, terminal, iCloud, recientes, etc.).
+- 1.2: menú del Finder como extensión Finder Sync con logo y submenú, panel de Ajustes, Homebrew, Dock, huérfanos de permisos e ítems de inicio, root, extensiones del sistema/red/VPN, devolver a su sitio, orden por tamaño o uso, varias apps a la vez, exclusiones, nueva identidad (logos, banner) y entrega por el chat.
 
-- 1.0.1: los huérfanos ya no incluyen los grupos de Atajos de Apple (is.workflow.*), Java ni cachés de librerías internas (Branch, PLCrashReporter, Crashlytics…). Probado por el usuario: encuentra más restos que AppCleaner.
+## Pendiente de comprobar en el Mac
 
-- 1.1: «Restablecer» (borra datos y ajustes, deja la app), menú contextual del Finder (Servicios: «Desinstalar con SinRastro» y «Restablecer con SinRastro»), barra inferior y título rediseñados. Nuevos rastros: enlaces de terminal que apuntan a la app (/usr/local/bin, /opt/homebrew/bin, ~/bin, ~/.local/bin), permisos de privacidad (TCC, se restablecen con tccutil), carpetas de iCloud Drive (sin marcar), documentos recientes (.sfl), descargas en segundo plano de nsurlsessiond, ayuda generada, ~/Library/Scripts/Applications, Audio/Presets, /Library/Frameworks, MIDI Drivers, Printers y /Users/Shared. Tras borrar preferencias se reinicia cfprefsd.
-
-- 1.2: menú del Finder como extensión Finder Sync (una entrada «SinRastro» con logo y submenú Desinstalar/Restablecer; sustituye a los Servicios), panel de Ajustes, fichas de Homebrew, quitar del Dock, huérfanos de permisos e ítems de inicio, Librería de root, extensiones del sistema/red/VPN, devolver a su sitio desde el historial, lista ordenable por tamaño o último uso, varias apps a la vez, exclusiones. Nueva identidad: logo sin recuadro claro/oscuro, logo con nombre y banner. Marca en la barra lateral (no en la barra de título, donde macOS la mete en una píldora).
+- Que macOS acepte la extensión Finder Sync firmada con el certificado propio y que el menú aparezca (si no, revisar Ajustes › General › Elementos de inicio y extensiones › Finder).
+- Ítems de inicio huérfanos (pide permiso de Automatización para Eventos del Sistema).
+- Librería de root, restaurar desde el historial y quitar del Dock.
 
 ## Ideas pendientes
 
-- Probar con apps reales y ajustar falsos positivos.
+- Versión simplificada del icono para tamaños pequeños.
