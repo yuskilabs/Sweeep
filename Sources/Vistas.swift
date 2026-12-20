@@ -114,6 +114,20 @@ struct BarraLateral: View {
                     .labelsHidden()
                     .frame(width: 112)
                     .help("Ordenar la lista")
+                    Menu {
+                        Picker("Mostrar", selection: $store.filtro) {
+                            ForEach(Store.Filtro.allCases) { f in Text(f.rawValue).tag(f) }
+                        }
+                        .pickerStyle(.inline)
+                    } label: {
+                        Image(systemName: store.filtro == .todas ? "line.3.horizontal.decrease.circle"
+                                                                 : "line.3.horizontal.decrease.circle.fill")
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .foregroundColor(store.filtro == .todas ? .secondary : .turquesa)
+                    .help("Filtrar: apps solo para Intel o sin usar en 3 meses")
                 }
                 .padding(.horizontal, 10)
                 .padding(.bottom, 6)
@@ -133,7 +147,9 @@ struct BarraLateral: View {
                     }
                     .listStyle(.sidebar)
                 }
-                Text(store.completandoApps ? "Calculando tamaños y uso…" : "⌘ clic para elegir varias. También puedes arrastrar apps aquí o al Dock.")
+                Text(store.completandoApps ? "Calculando tamaños y uso…"
+                     : store.filtro != .todas ? store.resumenFiltro
+                     : "⌘ clic para elegir varias. También puedes arrastrar apps aquí o al Dock.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -166,8 +182,16 @@ struct FilaApp: View {
                 .resizable()
                 .frame(width: 26, height: 26)
             VStack(alignment: .leading, spacing: 1) {
-                Text(app.nombreVisible).lineLimit(1)
-                if orden != .nombre {
+                HStack(spacing: 5) {
+                    Text(app.nombreVisible).lineLimit(1)
+                    if app.arquitectura == .intel {
+                        Text("Intel")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundColor(.orange)
+                            .help("Solo para Intel: funciona con Rosetta y dejará de abrirse a partir de macOS 28")
+                    }
+                }
+                if orden != .nombre || store.filtro == .olvidadas {
                     Text(detalle)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
@@ -180,7 +204,7 @@ struct FilaApp: View {
 
     var detalle: String {
         let t = app.tamano.map { Formato.tamano($0) } ?? "…"
-        return orden == .uso ? "\(Formato.uso(app.ultimoUso)) · \(t)" : "\(t) · \(Formato.uso(app.ultimoUso))"
+        return orden == .tamano ? "\(t) · \(Formato.uso(app.ultimoUso))" : "\(Formato.uso(app.ultimoUso)) · \(t)"
     }
 }
 
@@ -325,6 +349,17 @@ struct Cabecera: View {
                 .padding(.vertical, 8)
                 .background(Color.turquesa.opacity(0.10))
             }
+            if let app = store.appActual, app.arquitectura == .intel {
+                HStack(spacing: 8) {
+                    Image(systemName: "cpu").foregroundColor(.orange)
+                    Text("Esta app solo es para Intel y funciona gracias a Rosetta. Dejará de abrirse a partir de macOS 28: busca si hay versión para Apple Silicon o una alternativa.")
+                        .font(.callout)
+                    Spacer()
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(Color.orange.opacity(0.12))
+            }
         }
     }
 
@@ -357,6 +392,7 @@ struct MarcaCompleta: View {
 }
 
 struct Bienvenida: View {
+    @EnvironmentObject var store: Store
     var body: some View {
         VStack(spacing: 14) {
             Spacer()
@@ -368,6 +404,18 @@ struct Bienvenida: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 460)
+            if store.numeroIntel > 0 && store.filtro != .intel {
+                Button {
+                    store.filtro = .intel
+                } label: {
+                    Label(store.numeroIntel == 1 ? "1 app solo para Intel: dejará de abrirse en macOS 28"
+                                                 : "\(store.numeroIntel) apps solo para Intel: dejarán de abrirse en macOS 28",
+                          systemImage: "cpu")
+                }
+                .buttonStyle(.link)
+                .foregroundColor(.orange)
+                .padding(.top, 6)
+            }
             Spacer()
         }
         .padding()

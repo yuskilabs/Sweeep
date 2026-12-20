@@ -26,12 +26,18 @@ final class Store: ObservableObject {
         var id: String { rawValue }
     }
 
+    enum Filtro: String, CaseIterable, Identifiable {
+        case todas = "Todas las apps", intel = "Solo Intel (Rosetta)", olvidadas = "Sin usar en 3 meses"
+        var id: String { rawValue }
+    }
+
     @Published var modo: Modo = .apps
     @Published var apps: [AppInfo] = []
     @Published var cargandoApps = false
     @Published var completandoApps = false
     @Published var busqueda = ""
     @Published var orden: Orden = .nombre
+    @Published var filtro: Filtro = .todas
     @Published var seleccionadas: Set<String> = [] {
         didSet { if seleccionadas != oldValue { analizarSeleccion() } }
     }
@@ -92,6 +98,13 @@ final class Store: ObservableObject {
         var lista = b.isEmpty ? apps : apps.filter {
             $0.nombreVisible.localizedCaseInsensitiveContains(b) || $0.bundleID.localizedCaseInsensitiveContains(b)
         }
+        switch filtro {
+        case .todas: break
+        case .intel: lista = lista.filter { $0.arquitectura == .intel }
+        case .olvidadas:
+            let limite = Date().addingTimeInterval(-90 * 24 * 3600)
+            lista = lista.filter { ($0.ultimoUso ?? .distantPast) < limite }
+        }
         switch orden {
         case .nombre:
             break
@@ -101,6 +114,22 @@ final class Store: ObservableObject {
             lista.sort { ($0.ultimoUso ?? .distantPast) < ($1.ultimoUso ?? .distantPast) }
         }
         return lista
+    }
+
+    var numeroIntel: Int { apps.filter { $0.arquitectura == .intel }.count }
+
+    /// Resumen de la lista filtrada para el pie de la barra lateral.
+    var resumenFiltro: String {
+        let l = appsFiltradas
+        if l.isEmpty {
+            return filtro == .intel ? "Ninguna app necesita Rosetta. Todas están listas para los próximos macOS."
+                                    : "No hay apps sin usar en los últimos 3 meses."
+        }
+        let total = l.compactMap(\.tamano).reduce(0, +)
+        let n = l.count == 1 ? "1 app" : "\(l.count) apps"
+        let pie = filtro == .intel ? "Necesitan Rosetta: dejarán de abrirse a partir de macOS 28."
+                                   : "Puede que ya no las necesites."
+        return "\(n) · \(Formato.tamano(total)). \(pie)"
     }
 
     func icono(_ u: URL) -> NSImage {

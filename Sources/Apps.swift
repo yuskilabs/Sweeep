@@ -69,13 +69,48 @@ enum Apps {
         let nombre = u.deletingPathExtension().lastPathComponent
         var visible = fm.displayName(atPath: u.path)
         if visible.lowercased().hasSuffix(".app") { visible = String(visible.dropLast(4)) }
-        return AppInfo(url: u,
+        let ejecutable = (d["CFBundleExecutable"] as? String) ?? ""
+        var a = AppInfo(url: u,
                        nombre: nombre,
                        nombreVisible: visible,
                        bundleID: bid,
                        version: (d["CFBundleShortVersionString"] as? String) ?? (d["CFBundleVersion"] as? String) ?? "",
-                       ejecutable: (d["CFBundleExecutable"] as? String) ?? "",
+                       ejecutable: ejecutable,
                        nombreBundle: (d["CFBundleName"] as? String) ?? nombre)
+        a.arquitectura = arquitectura(u, ejecutable: ejecutable)
+        return a
+    }
+
+    /// Lee la cabecera Mach-O del ejecutable principal. Solo Intel = solo x86_64 (necesita Rosetta).
+    /// Las apps de iPhone/iPad (Wrapper) son siempre de Apple Silicon.
+    static func arquitectura(_ u: URL, ejecutable: String) -> Arquitectura {
+        if fm.fileExists(atPath: u.appendingPathComponent("Wrapper").path) ||
+           fm.fileExists(atPath: u.appendingPathComponent("WrappedBundle").path) { return .apple }
+        guard !ejecutable.isEmpty,
+              let h = FileHandle(forReadingAtPath: u.appendingPathComponent("Contents/MacOS/\(ejecutable)").path) else { return .desconocida }
+        defer { try? h.close() }
+        let datos = [UInt8](h.readData(ofLength: 4096))
+        guard datos.count >= 8 else { return .desconocida }
+        func be(_ i: Int) -> UInt32 {
+            guard i + 4 <= datos.count else { return 0 }
+            return UInt32(datos[i]) << 24 | UInt32(datos[i+1]) << 16 | UInt32(datos[i+2]) << 8 | UInt32(datos[i+3])
+        }
+        func le(_ i: Int) -> UInt32 { be(i).byteSwapped }
+        let arm: UInt32 = 0x0100000C, x86: UInt32 = 0x01000007
+        var tipos: [UInt32] = []
+        let magia = be(0)
+        if magia == 0xCAFEBABE || magia == 0xCAFEBABF {            // universal
+            let n = Int(min(be(4), 20))
+            let paso = magia == 0xCAFEBABF ? 32 : 20
+            for k in 0..<n { tipos.append(be(8 + k * paso)) }
+        } else if magia == 0xCFFAEDFE || magia == 0xCEFAEDFE {     // un solo procesador (little endian)
+            tipos.append(le(4))
+        } else {
+            return .desconocida                                    // guion u otro formato
+        }
+        if tipos.contains(arm) { return .apple }
+        if tipos.contains(x86) { return .intel }
+        return .desconocida
     }
 
     /// Añade firma (Team ID y grupos) y los identificadores de sus componentes internos.

@@ -1,6 +1,6 @@
 # Sweeep: estado del proyecto
 
-Última actualización: 20/12/2026 · versión: **2.1.3**
+Última actualización: 20/12/2026 · versión: **2.2**
 
 ## Qué es
 
@@ -54,7 +54,7 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - Nombre: «Sweep» está muy usado por otros limpiadores de Mac; «Sweeep» (tres e) estaba prácticamente libre.
 - Menú del Finder: una sola entrada «Sweeep» con el logo y submenú Desinstalar / Restablecer (extensión Finder Sync; se activa o desactiva en Ajustes con `pluginkit`). El icono del menú es el de la app (con recuadro) a 18 pt, en versión clara u oscura según el modo, con una marca simplificada para tamaños pequeños (`Resources/MenuClaro.png` / `MenuOscuro.png`).
 
-## Funciones actuales (2.1)
+## Funciones actuales (2.2)
 
 - Desinstalar y Restablecer (borra datos y ajustes; deja la app), para una o varias apps.
 - Búsqueda en la Librería del usuario y del sistema, `/private/var/folders`, `/Users/Shared`, recibos .pkg, enlaces de terminal, iCloud Drive (sin marcar), permisos TCC, fichas de Homebrew, extensiones del sistema/red y VPN (informativas) y Librería de root (opcional, con contraseña).
@@ -64,10 +64,12 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - Homebrew: si la app es un cask instalado (Caskroom), resto «Desinstalar también de Homebrew» que ejecuta `brew uninstall --cask --force` como usuario al final del borrado.
 - Permisos delicados (Accesibilidad, Grabación de pantalla, Acceso total, etc.) se muestran aparte, solo informativos, con botón a su panel de Ajustes.
 - Historial con «Devolver a su sitio». Exclusiones. Lista ordenable por nombre, tamaño o último uso.
+- Apps solo para Intel (2.2): `Apps.arquitectura` lee la cabecera Mach-O del ejecutable principal (universal o de un solo procesador); solo x86_64 = «Intel». Etiqueta naranja en la lista, aviso en la cabecera (Rosetta deja de funcionar en general a partir de macOS 28; macOS 27 es el último con Rosetta completo) y enlace en la pantalla inicial. Filtro de la lista (botón de embudo junto al orden): Todas / Solo Intel / Sin usar en 3 meses (sin fecha de uso cuenta como sin usar), con número de apps y tamaño total al pie.
 - Registro en `~/Library/Logs/Sweeep.log`.
 
 ## Historial
 
+- 2.2: apps solo para Intel marcadas y con aviso de macOS 28; filtro de la lista «Solo Intel» y «Sin usar en 3 meses» con total al pie.
 - 1.0: desinstalador completo y huérfanos.
 - 1.0.1: protegidos Atajos de Apple, Java y cachés de librerías en los huérfanos. Probado por el usuario: encuentra más restos que AppCleaner.
 - 1.1: Restablecer, menú del Finder (Servicios), barra inferior y título rediseñados, nuevos rastros (TCC, terminal, iCloud, recientes, etc.).
@@ -87,6 +89,8 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - 1.4.2: botón «Cerrar y limpiar» en Limpieza para apps abiertas (cierra la app, mueve ese elemento a la Papelera y la vuelve a abrir). El desinstalador y Restablecer ya cerraban la app antes desde la 1.0/1.1.
 
 ## Pendiente de comprobar en el Mac
+
+- 2.2: que las apps Intel salgan bien marcadas (y ninguna universal por error), el menú del filtro y el total al pie.
 
 - Probado 20/12 (2.1.x): restos de SinRastro bien detectados; Huérfanos limpio tras quitar los permisos huérfanos con `tccutil reset Accessibility/ListenEvent` (única forma sin desactivar SIP).
 

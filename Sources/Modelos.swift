@@ -142,6 +142,12 @@ struct AppInfo: Identifiable, Hashable {
     var completa = false
     var tamano: Int64?
     var ultimoUso: Date?
+    var arquitectura: Arquitectura = .desconocida
+}
+
+/// Para qué procesador está compilado el ejecutable principal.
+enum Arquitectura {
+    case apple, intel, desconocida
 }
 
 // MARK: - Historial

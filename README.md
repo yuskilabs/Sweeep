@@ -22,6 +22,7 @@ Desinstalador sencillo para macOS. Borra una app y **todos** sus restos: contene
 - **Restablecer**: borra solo los datos y ajustes; la app se queda instalada como recién instalada.
 - **Menú contextual del Finder**: clic derecho sobre una app › Sweeep › Desinstalar o Restablecer (extensión Finder Sync, se activa o desactiva en Ajustes).
 - **Varias apps a la vez** (⌘ clic en la lista) y lista ordenable por nombre, tamaño o último uso.
+- **Apps solo para Intel**: las marca con «Intel» y avisa de que dejarán de abrirse a partir de macOS 28, cuando Apple retire Rosetta. Con el filtro de la lista puedes ver solo esas, o solo las que llevas **3 meses sin usar**, con lo que ocupan en total.
 - **Quita la app del Dock** al desinstalarla.
 - **Devolver a su sitio** desde el Historial, mientras siga en la Papelera.
 - **Exclusiones**: carpetas o archivos que Sweeep no tocará nunca.
