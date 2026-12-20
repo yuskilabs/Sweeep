@@ -149,12 +149,18 @@ enum Huerfanos {
                     let k = s.hasPrefix("kTCCService") ? String(s.dropFirst("kTCCService".count)) : s
                     return Buscador.nombresTCC[k] ?? k
                 }
-                var r = Resto(url: URL(fileURLWithPath: "/private/var/db/tcc/" + cliente), categoria: .permisos, confianza: .probable,
-                              motivo: "Permisos de una app que ya no está instalada (se restablecen con tccutil)")
+                // macOS no deja restablecer con tccutil los permisos de una app que ya no existe («No such bundle
+                // identifier»), y la base del sistema está protegida por SIP. Se enseñan como aviso, con el panel donde se quitan.
+                let claves = Set(e.servicios.map { $0.hasPrefix("kTCCService") ? String($0.dropFirst("kTCCService".count)) : $0 })
+                let panel = Buscador.panelesTCC.first { claves.contains($0.servicio) }?.panel
+                var r = Resto(url: URL(fileURLWithPath: "/private/var/db/tcc-info/" + cliente), categoria: .permisos, confianza: .probable,
+                              motivo: panel != nil
+                                ? "macOS no deja quitarlos desde otra app: hazlo en Ajustes con el botón «–». No hacen nada mientras la app no esté."
+                                : "macOS no deja quitarlos desde otra app ni los enseña en Ajustes. No hacen nada mientras la app no esté.")
                 r.titulo = "Permisos de «\(cliente)»"
                 r.detalle = nombres.joined(separator: ", ")
-                r.tcc = [cliente]
-                r.requiereAdmin = e.sistema
+                r.soloInfo = true
+                if let panel { r.ajustesURL = "x-apple.systempreferences:com.apple.preference.security?" + panel }
                 r.dueno = l
                 res.append(r)
             }

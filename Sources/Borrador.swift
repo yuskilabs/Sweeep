@@ -146,8 +146,10 @@ enum Borrador {
                 s += "/bin/launchctl bootout system \(q(r.url.path)) >/dev/null 2>&1\n"
             }
             if !r.tcc.isEmpty {
-                for id in r.tcc { s += "/usr/bin/tccutil reset All \(q(id)) >/dev/null 2>&1\n" }
-                s += "printf 'OK\\t%s\\n' \(q(r.id))\n"
+                // Solo cuenta como hecho si tccutil termina bien con todos los identificadores.
+                s += "ok=1\n"
+                for id in r.tcc { s += "/usr/bin/tccutil reset All \(q(id)) >/dev/null 2>&1 || ok=0\n" }
+                s += "if [ $ok = 1 ]; then printf 'OK\\t%s\\n' \(q(r.id)); else printf 'FALLO\\t%s\\ttccutil no pudo restablecer los permisos\\n' \(q(r.id)); fi\n"
             } else if let id = r.recibo {
                 s += "if /usr/sbin/pkgutil --forget \(q(id)) >/dev/null 2>&1; then printf 'OK\\t%s\\n' \(q(r.id)); else printf 'FALLO\\t%s\\tpkgutil no pudo olvidar el recibo\\n' \(q(r.id)); fi\n"
             } else {

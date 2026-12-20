@@ -1,6 +1,6 @@
 # Sweeep: estado del proyecto
 
-Última actualización: 20/12/2026 · versión: **2.1.1**
+Última actualización: 20/12/2026 · versión: **2.1.2**
 
 ## Qué es
 
@@ -76,6 +76,7 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - 1.3: contraseña de administrador una sola vez por sesión (con Touch ID si macOS lo ofrece), marca con Baloo 2 (Sin 500 / Rastro 800) dentro de la app, banner apaisado 1280×400 sin «yuskilabs».
 - 1.4: pestaña Limpieza (cachés, registros, instaladores en Descargas), desinstalar también de Homebrew, permisos delicados con enlace a Ajustes, logo con nombre en la pantalla inicial, texto de la barra lateral 2 pt más abajo.
 - 1.4.1: Limpieza afinada (sin cachés de macOS ni librerías, carpetas de fabricante como Compartido, bloques por tipo con icono de la app) y logo de yuskilabs al final del LÉEME (`assets/yuskilabs-claro.svg` / `-oscuro.svg`).
+- 2.1.2: permisos de privacidad de apps ya borradas pasan a ser aviso con botón a su panel de Ajustes: `tccutil` no los restablece («No such bundle identifier») y la TCC.db del sistema está protegida por SIP, así que antes parecía que se borraban y volvían a salir. El borrado como administrador ya no da por bueno un `tccutil` que falla.
 - 2.1.1: Huérfanos ya no confunde registros rotados del sistema (`/private/var/log/wifi.log.0.bz2`…) con identificadores de apps.
 - 2.1: marca rehecha como el logo del usuario: remolino más redondo, «eee» enlazadas en un solo trazo, Baloo 2 Medium e icono claro. La marca de la app pasa a ser imagen.
 - 2.0: **cambio de nombre a Sweeep**: identificador `com.yuskilabs.sweeep`, remolino nuevo, marca en Poppins con las tres «e» de colores, icono, banner y LÉEME nuevos, acento azul. Migra ajustes, exclusiones e historial de SinRastro. Hay que volver a dar Acceso total al disco y activar el menú del Finder.
