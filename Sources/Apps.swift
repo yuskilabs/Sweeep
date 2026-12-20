@@ -88,6 +88,8 @@ enum Apps {
         let i = internos(a.url, bid: a.bundleID)
         r.idsInternos = i.ids
         r.etiquetasArranque = i.etiquetas
+        if r.tamano == nil { r.tamano = Buscador.tamano(a.url) }
+        r.ultimoUso = Uso.ultimo(a.url)
         r.completa = true
         return r
     }

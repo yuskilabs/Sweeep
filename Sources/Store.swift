@@ -16,17 +16,24 @@ final class Store: ObservableObject {
         var id: String { rawValue }
     }
 
-    @Published var modo: Modo = .apps
-    @Published var apps: [AppInfo] = []
-    @Published var cargandoApps = false
-    @Published var busqueda = ""
-    @Published var seleccion: String? {
-        didSet { if seleccion != oldValue { analizarSeleccion() } }
-    }
-
     enum Accion: String, CaseIterable, Identifiable {
         case desinstalar = "Desinstalar", restablecer = "Restablecer"
         var id: String { rawValue }
+    }
+
+    enum Orden: String, CaseIterable, Identifiable {
+        case nombre = "Nombre", tamano = "Tamaño", uso = "Último uso"
+        var id: String { rawValue }
+    }
+
+    @Published var modo: Modo = .apps
+    @Published var apps: [AppInfo] = []
+    @Published var cargandoApps = false
+    @Published var completandoApps = false
+    @Published var busqueda = ""
+    @Published var orden: Orden = .nombre
+    @Published var seleccionadas: Set<String> = [] {
+        didSet { if seleccionadas != oldValue { analizarSeleccion() } }
     }
 
     @Published var accion: Accion = .desinstalar
@@ -60,7 +67,14 @@ final class Store: ObservableObject {
 
     // MARK: - Apps
 
-    var appActual: AppInfo? { apps.first { $0.id == seleccion } }
+    /// La app seleccionada, si solo hay una.
+    var appActual: AppInfo? {
+        guard seleccionadas.count == 1, let id = seleccionadas.first else { return nil }
+        return apps.first { $0.id == id }
+    }
+
+    var appsSeleccionadas: [AppInfo] { apps.filter { seleccionadas.contains($0.id) } }
+    var varias: Bool { seleccionadas.count > 1 }
 
     /// Al restablecer solo se ven los datos y ajustes; la app y lo que instaló se quedan.
     var restosVisibles: [Resto] {
@@ -69,8 +83,18 @@ final class Store: ObservableObject {
 
     var appsFiltradas: [AppInfo] {
         let b = busqueda.trimmingCharacters(in: .whitespaces)
-        guard !b.isEmpty else { return apps }
-        return apps.filter { $0.nombreVisible.localizedCaseInsensitiveContains(b) || $0.bundleID.localizedCaseInsensitiveContains(b) }
+        var lista = b.isEmpty ? apps : apps.filter {
+            $0.nombreVisible.localizedCaseInsensitiveContains(b) || $0.bundleID.localizedCaseInsensitiveContains(b)
+        }
+        switch orden {
+        case .nombre:
+            break
+        case .tamano:
+            lista.sort { ($0.tamano ?? -1) > ($1.tamano ?? -1) }
+        case .uso:
+            lista.sort { ($0.ultimoUso ?? .distantPast) < ($1.ultimoUso ?? .distantPast) }
+        }
+        return lista
     }
 
     func icono(_ u: URL) -> NSImage {
@@ -87,32 +111,49 @@ final class Store: ObservableObject {
             DispatchQueue.main.async {
                 self.apps = rapida
                 self.cargandoApps = false
+                self.completandoApps = true
             }
-            // Segunda pasada: firma y componentes de todas (para detectar lo compartido).
+            // Segunda pasada: firma, componentes, tamaño y último uso de todas.
             let completas = rapida.map(Apps.completar)
             DispatchQueue.main.async {
                 var porID: [String: AppInfo] = [:]
                 completas.forEach { porID[$0.id] = $0 }
                 self.apps = self.apps.map { porID[$0.id] ?? $0 }
+                self.completandoApps = false
             }
         }
     }
 
     func analizarSeleccion() {
-        guard let app = appActual else { restos = []; marcados = []; analizando = false; return }
+        let elegidas = appsSeleccionadas
         generacion += 1
         let gen = generacion
-        analizando = true
         restos = []
         marcados = []
-        let otras = apps
+        guard !elegidas.isEmpty else { analizando = false; return }
+        analizando = true
+        let ids = Set(elegidas.map(\.id))
+        let otras = apps.filter { !ids.contains($0.id) }
+        let varias = elegidas.count > 1
         cola.async {
-            let completa = Apps.completar(app)
-            let r = Buscador.restos(de: completa, otras: otras)
-            Log.write("analizada \(completa.bundleID): \(r.count) restos (team \(completa.teamID ?? "-"), grupos \(completa.grupos.count), componentes \(completa.idsInternos.count))")
+            var porRuta: [String: Resto] = [:]
+            var completas: [AppInfo] = []
+            for app in elegidas {
+                let completa = Apps.completar(app)
+                completas.append(completa)
+                for var r in Buscador.restos(de: completa, otras: otras) {
+                    if varias { r.dueno = completa.nombreVisible }
+                    if let e = porRuta[r.id], e.confianza >= r.confianza { continue }
+                    porRuta[r.id] = r
+                }
+                Log.write("analizada \(completa.bundleID) (team \(completa.teamID ?? "-"), grupos \(completa.grupos.count), componentes \(completa.idsInternos.count))")
+            }
+            let r = Buscador.terminar(Array(porRuta.values))
             DispatchQueue.main.async {
                 guard gen == self.generacion else { return }
-                if let i = self.apps.firstIndex(where: { $0.id == completa.id }) { self.apps[i] = completa }
+                for c in completas {
+                    if let i = self.apps.firstIndex(where: { $0.id == c.id }) { self.apps[i] = c }
+                }
                 self.restos = r
                 self.marcados = Set(r.filter { $0.marcadoPorDefecto }.map(\.id))
                 self.analizando = false
@@ -122,40 +163,61 @@ final class Store: ObservableObject {
 
     func reanalizar() { analizarSeleccion() }
 
-    /// App arrastrada a la ventana o al icono del Dock.
-    func analizar(url: URL, accion nueva: Accion? = nil) {
-        if let nueva { accion = nueva }
-        guard url.pathExtension.lowercased() == "app" else {
+    /// Apps arrastradas, abiertas desde el Dock o desde el menú del Finder.
+    func analizar(urls: [URL], accion nueva: Accion? = nil) {
+        let apps_ = urls.filter { $0.pathExtension.lowercased() == "app" }
+        guard !apps_.isEmpty else {
             mensaje = Mensaje(titulo: "No es una app", texto: "Arrastra un archivo .app para buscar sus restos.")
             return
         }
+        if let nueva { accion = nueva }
         modo = .apps
         busqueda = ""
-        if apps.contains(where: { $0.id == url.path }) {
-            seleccion = url.path
-            return
+        var ids = Set<String>()
+        for url in apps_ {
+            if apps.contains(where: { $0.id == url.path }) { ids.insert(url.path); continue }
+            guard let a = Apps.info(url) else { continue }
+            apps.append(a)
+            ids.insert(a.id)
         }
-        guard let a = Apps.info(url) else {
-            mensaje = Mensaje(titulo: "No se puede leer la app", texto: "No encuentro su Info.plist ni su Bundle ID.")
-            return
-        }
-        apps.append(a)
         apps.sort { $0.nombreVisible.localizedCaseInsensitiveCompare($1.nombreVisible) == .orderedAscending }
-        seleccion = a.id
+        if ids.isEmpty {
+            mensaje = Mensaje(titulo: "No se puede leer la app", texto: "No encuentro su Info.plist ni su Bundle ID.")
+        } else if ids == seleccionadas {
+            analizarSeleccion()
+        } else {
+            seleccionadas = ids
+        }
+    }
+
+    func analizar(url: URL, accion nueva: Accion? = nil) { analizar(urls: [url], accion: nueva) }
+
+    /// sinrastro://desinstalar?app=/Applications/X.app  (lo usa el menú del Finder)
+    func abrirEnlace(_ url: URL) {
+        guard let c = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
+        let accion: Accion = c.host == "restablecer" ? .restablecer : .desinstalar
+        let rutas = (c.queryItems ?? []).filter { $0.name == "app" }.compactMap(\.value).map { URL(fileURLWithPath: $0) }
+        Log.write("enlace \(url.absoluteString)")
+        analizar(urls: rutas, accion: accion)
     }
 
     func recibirArrastre(_ providers: [NSItemProvider]) -> Bool {
         var alguno = false
+        let grupo = DispatchGroup()
+        var urls: [URL] = []
+        let lock = NSLock()
         for p in providers where p.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
             alguno = true
+            grupo.enter()
             p.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
                 var url: URL?
                 if let d = item as? Data { url = URL(dataRepresentation: d, relativeTo: nil) }
                 else if let u = item as? URL { url = u }
-                guard let url else { return }
-                DispatchQueue.main.async { self.analizar(url: url) }
+                if let url { lock.lock(); urls.append(url); lock.unlock() }
+                grupo.leave()
             }
         }
+        grupo.notify(queue: .main) { if !urls.isEmpty { self.analizar(urls: urls) } }
         return alguno
     }
 
@@ -182,7 +244,8 @@ final class Store: ObservableObject {
     // MARK: - Borrado
 
     func seleccionados(_ m: Modo) -> [Resto] {
-        m == .huerfanos ? huerfanos.filter { marcadosHuerfanos.contains($0.id) } : restosVisibles.filter { marcados.contains($0.id) }
+        let base = m == .huerfanos ? huerfanos.filter { marcadosHuerfanos.contains($0.id) } : restosVisibles.filter { marcados.contains($0.id) }
+        return base.filter { !$0.soloInfo }
     }
 
     func pedirConfirmacion(_ m: Modo) {
@@ -190,30 +253,34 @@ final class Store: ObservableObject {
         confirmando = true
     }
 
+    private var restableciendo: Bool { modoConfirmacion == .apps && accion == .restablecer }
+
     var tituloConfirmacion: String {
         let n = seleccionados(modoConfirmacion).count
-        if modoConfirmacion == .apps && accion == .restablecer, let app = appActual {
-            return "¿Restablecer \(app.nombreVisible)?"
+        if restableciendo {
+            return varias ? "¿Restablecer \(seleccionadas.count) apps?" : "¿Restablecer \(appActual?.nombreVisible ?? "la app")?"
         }
+        if modoConfirmacion == .apps && varias { return "¿Desinstalar \(seleccionadas.count) apps?" }
         return n == 1 ? "¿Mover 1 elemento a la Papelera?" : "¿Mover \(n) elementos a la Papelera?"
     }
 
     var textoConfirmacion: String {
         let sel = seleccionados(modoConfirmacion)
         let total = sel.reduce(Int64(0)) { $0 + $1.tamano }
-        var t = "Se liberarán unos \(Formato.tamano(total)). Podrás recuperarlos desde la Papelera."
-        let restablecer = modoConfirmacion == .apps && accion == .restablecer
-        if restablecer {
-            t = "Se moverán a la Papelera \(sel.count) elementos con sus datos y ajustes (\(Formato.tamano(total))). La app se queda instalada y se abrirá como recién instalada."
+        var t = "Se moverán a la Papelera \(sel.count) elementos (\(Formato.tamano(total))). Podrás recuperarlos desde la Papelera o desde el Historial."
+        if restableciendo {
+            t = "Se moverán a la Papelera \(sel.count) elementos con sus datos y ajustes (\(Formato.tamano(total))). Las apps se quedan instaladas y se abrirán como recién instaladas."
         }
-        if modoConfirmacion == .apps, let app = appActual, restablecer || sel.contains(where: { $0.categoria == .app }),
-           !NSRunningApplication.runningApplications(withBundleIdentifier: app.bundleID).isEmpty {
-            t += "\n\n\(app.nombreVisible) está abierta: se cerrará antes."
+        if modoConfirmacion == .apps {
+            let abiertas = appsSeleccionadas.filter { !NSRunningApplication.runningApplications(withBundleIdentifier: $0.bundleID).isEmpty }
+            if !abiertas.isEmpty && (restableciendo || sel.contains(where: { $0.categoria == .app })) {
+                t += "\n\nSe cerrarán antes: \(abiertas.map(\.nombreVisible).joined(separator: ", "))."
+            }
         }
-        if sel.contains(where: { $0.aviso != nil }) {
+        if sel.contains(where: { $0.aviso != nil && $0.categoria == .icloud }) {
             t += "\n\nHas marcado datos de iCloud: se borrarán en todos tus dispositivos."
         }
-        if sel.contains(where: { $0.requiereAdmin || $0.recibo != nil }) {
+        if sel.contains(where: { $0.requiereAdmin || $0.recibo != nil || $0.deRoot }) {
             t += "\n\nAlgunos archivos son del sistema: macOS te pedirá la contraseña una sola vez."
         }
         return t
@@ -223,13 +290,14 @@ final class Store: ObservableObject {
         let m = modoConfirmacion
         let sel = seleccionados(m)
         guard !sel.isEmpty else { return }
-        let restablecer = m == .apps && accion == .restablecer
-        let app = (m == .apps && (restablecer || sel.contains(where: { $0.categoria == .app }))) ? appActual : nil
-        let base = appActual?.nombreVisible ?? "App"
+        let restablecer = restableciendo
+        let appsAfectadas = m == .apps ? appsSeleccionadas : []
+        let cerrar = (restablecer || sel.contains(where: { $0.categoria == .app })) ? appsAfectadas : []
+        let base = appsAfectadas.count == 1 ? appsAfectadas[0].nombreVisible : "\(appsAfectadas.count) apps"
         let nombre = m == .apps ? (restablecer ? "\(base) (restablecida)" : base) : "Restos huérfanos"
         borrando = true
         cola.async {
-            let r = Borrador.borrar(sel, app: app)
+            let r = Borrador.borrar(sel, apps: cerrar)
             DispatchQueue.main.async { self.terminarBorrado(r, modo: m, nombre: nombre) }
         }
     }
@@ -238,16 +306,18 @@ final class Store: ObservableObject {
         borrando = false
         let bytes = r.movidos.reduce(Int64(0)) { $0 + $1.tamano }
         if !r.movidos.isEmpty {
-            historial.append(EntradaHistorial(fecha: Date(), app: nombre, elementos: r.movidos.map(\.id), bytes: bytes))
+            historial.append(EntradaHistorial(fecha: Date(), app: nombre, elementos: r.movidos.map { $0.titulo ?? $0.id },
+                                              bytes: bytes, destinos: r.destinos, restaurado: false))
             guardarHistorial()
         }
 
         var texto = r.movidos.count == 1
             ? "Se ha movido 1 elemento a la Papelera (\(Formato.tamano(bytes)))."
             : "Se han movido \(r.movidos.count) elementos a la Papelera (\(Formato.tamano(bytes)))."
+        if r.dock { texto += "\nTambién se ha quitado del Dock." }
         if !r.fallos.isEmpty && !r.cancelado {
             texto += "\n\nNo se pudieron mover \(r.fallos.count):"
-            for (resto, e) in r.fallos.prefix(6) { texto += "\n• \(resto.url.lastPathComponent): \(e)" }
+            for (resto, e) in r.fallos.prefix(6) { texto += "\n• \(resto.titulo ?? resto.url.lastPathComponent): \(e)" }
             if r.fallos.count > 6 { texto += "\n…" }
         } else if r.cancelado {
             texto += "\n\nLos \(r.fallos.count) archivos del sistema no se han tocado porque cancelaste la contraseña."
@@ -258,12 +328,39 @@ final class Store: ObservableObject {
         if m == .huerfanos {
             huerfanos.removeAll { movidos.contains($0.id) }
             marcadosHuerfanos.subtract(movidos)
-        } else if let app = appActual {
-            if movidos.contains(app.id) || !FileManager.default.fileExists(atPath: app.url.path) {
-                apps.removeAll { $0.id == app.id }
-                seleccion = nil
-            } else {
-                analizarSeleccion()
+        } else {
+            let borradas = apps.filter { movidos.contains($0.id) || !FileManager.default.fileExists(atPath: $0.url.path) }.map(\.id)
+            apps.removeAll { borradas.contains($0.id) }
+            let quedan = seleccionadas.subtracting(borradas)
+            if quedan == seleccionadas { analizarSeleccion() } else { seleccionadas = quedan }
+        }
+    }
+
+    // MARK: - Historial
+
+    func sePuedeRestaurar(_ e: EntradaHistorial) -> Bool {
+        guard e.restaurado != true, let d = e.destinos, !d.isEmpty else { return false }
+        return d.values.contains { (try? FileManager.default.attributesOfItem(atPath: $0)) != nil }
+    }
+
+    func restaurar(_ e: EntradaHistorial) {
+        guard let d = e.destinos else { return }
+        borrando = true
+        cola.async {
+            let r = Borrador.restaurar(d)
+            DispatchQueue.main.async {
+                self.borrando = false
+                if let i = self.historial.firstIndex(where: { $0.id == e.id }), r.devueltos > 0 {
+                    self.historial[i].restaurado = true
+                    self.guardarHistorial()
+                }
+                var t = r.devueltos == 1 ? "Se ha devuelto 1 elemento a su sitio." : "Se han devuelto \(r.devueltos) elementos a su sitio."
+                if r.noEstaban > 0 { t += "\n\(r.noEstaban) ya no estaban en la Papelera." }
+                if r.ocupados > 0 { t += "\n\(r.ocupados) no se han tocado porque ya hay algo con ese nombre en su sitio." }
+                if r.fallos > 0 { t += "\n\(r.fallos) no se pudieron devolver." }
+                t += "\n\nLos permisos de privacidad, los recibos de instalación y los iconos del Dock no se pueden devolver."
+                self.mensaje = Mensaje(titulo: "Devuelto a su sitio", texto: t)
+                self.cargarApps()
             }
         }
     }
@@ -283,7 +380,7 @@ final class Store: ObservableObject {
         }
     }
 
-    // MARK: - Historial
+    // MARK: - Guardar historial
 
     private var urlHistorial: URL {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/SinRastro/historial.json")

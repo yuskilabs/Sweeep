@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 
 /// Restos de apps que ya no están instaladas (por ejemplo, las que se borraron arrastrándolas a la Papelera).
 enum Huerfanos {
@@ -53,12 +54,36 @@ enum Huerfanos {
             return !p.isEmpty && fabricantes.contains(p)
         }
 
+        /// Devuelve el identificador «dueño» si el nombre parece de una app que ya no está; si no, nil.
+        func dueno(_ candidatoOriginal: String) -> String? {
+            var candidato = candidatoOriginal.lowercased()
+            var team: String?
+            if candidato.hasPrefix("group.") { candidato = String(candidato.dropFirst(6)) }
+            if let t = prefijoTeam(candidato) {
+                team = t
+                candidato = String(candidato.dropFirst(t.count + 1))
+                if candidato.hasPrefix("group.") { candidato = String(candidato.dropFirst(6)) }
+            }
+            if candidato.isEmpty || candidato.contains("apple") { return nil }
+            if protegidos.contains(where: { candidato.hasPrefix($0) }) { return nil }
+            if let team {
+                // Contenedor de grupo «TEAMID.algo»: huérfano si ese desarrollador no tiene apps instaladas.
+                if teams.contains(team) { return nil }
+                if pareceID(candidato) && conocido(candidato) { return nil }
+                if nombres.contains(Coincidencia.normal(candidato)) { return nil }
+            } else {
+                guard pareceID(candidato), !conocido(candidato) else { return nil }
+            }
+            return candidato
+        }
+
+        let ajustes = Ajustes.shared
         var res: [Resto] = []
         for ub in Buscador.ubicaciones() {
             for u in Buscador.contenido(ub.url) {
                 let nombre = u.lastPathComponent
                 if nombre.hasPrefix(".") { continue }
-                var candidato = Coincidencia.base(nombre).lowercased()
+                var candidato = Coincidencia.base(nombre)
                 var servicio: ServicioArranque?
 
                 if ub.arranque {
@@ -68,34 +93,81 @@ enum Huerfanos {
                     let asociados = ((d["AssociatedBundleIdentifiers"] as? [String]) ?? [])
                         + [(d["AssociatedBundleIdentifiers"] as? String)].compactMap { $0 }
                     if asociados.contains(where: { conocido($0.lowercased()) }) { continue }
-                    if let l = d["Label"] as? String { candidato = l.lowercased() }
+                    if let l = d["Label"] as? String { candidato = l }
                     servicio = ServicioArranque(sistema: ub.sistemaArranque)
                 }
-
-                var team: String?
-                if candidato.hasPrefix("group.") { candidato = String(candidato.dropFirst(6)) }
-                if let t = prefijoTeam(candidato) {
-                    team = t
-                    candidato = String(candidato.dropFirst(t.count + 1))
-                    if candidato.hasPrefix("group.") { candidato = String(candidato.dropFirst(6)) }
-                }
-                if candidato.isEmpty || candidato.contains("apple") { continue }
-                if protegidos.contains(where: { candidato.hasPrefix($0) }) { continue }
-
-                if let team {
-                    // Contenedor de grupo «TEAMID.algo»: huérfano si ese desarrollador no tiene apps instaladas.
-                    if teams.contains(team) { continue }
-                    if pareceID(candidato) && conocido(candidato) { continue }
-                    if nombres.contains(Coincidencia.normal(candidato)) { continue }
-                } else {
-                    guard pareceID(candidato) else { continue }
-                    if conocido(candidato) { continue }
-                }
-
+                guard let id = dueno(candidato) else { continue }
                 var r = Resto(url: u, categoria: ub.categoria, confianza: .probable,
                               motivo: "Ninguna app instalada usa este identificador")
                 r.servicio = servicio
-                r.dueno = candidato
+                r.dueno = id
+                res.append(r)
+            }
+        }
+
+        // Librería de root
+        if ajustes.buscarEnRoot {
+            for (ruta, kb) in Root.entradas() {
+                let u = URL(fileURLWithPath: ruta)
+                guard let id = dueno(Coincidencia.base(u.lastPathComponent)) else { continue }
+                var r = Resto(url: u, categoria: Root.categoria(ruta), confianza: .probable,
+                              motivo: "Ninguna app instalada usa este identificador · Librería de root")
+                r.dueno = id
+                r.deRoot = true
+                r.requiereAdmin = true
+                r.tamano = kb * 1024
+                res.append(r)
+            }
+        }
+
+        // Permisos de privacidad de apps que ya no existen
+        if ajustes.huerfanosPermisos {
+            let sql = "select client, service from access where client_type = 0;"
+            var porCliente: [String: (servicios: Set<String>, sistema: Bool)] = [:]
+            for (db, sistema) in [(FileManager.default.homeDirectoryForCurrentUser.path + "/Library/Application Support/com.apple.TCC/TCC.db", false),
+                                  ("/Library/Application Support/com.apple.TCC/TCC.db", true)] {
+                let (c, out) = Buscador.ejecutar("/usr/bin/sqlite3", ["-readonly", "-separator", "\t", db, sql])
+                guard c == 0 else { continue }
+                for linea in out.split(separator: "\n") {
+                    let p = linea.split(separator: "\t").map(String.init)
+                    guard p.count == 2 else { continue }
+                    var e = porCliente[p[0]] ?? ([], false)
+                    e.servicios.insert(p[1])
+                    e.sistema = e.sistema || sistema
+                    porCliente[p[0]] = e
+                }
+            }
+            for (cliente, e) in porCliente {
+                let l = cliente.lowercased()
+                guard !l.hasPrefix("com.apple."), !protegidos.contains(where: { l.hasPrefix($0) }),
+                      !conocido(l), NSWorkspace.shared.urlForApplication(withBundleIdentifier: cliente) == nil,
+                      cliente.allSatisfy({ $0.isLetter || $0.isNumber || ".-_".contains($0) }) else { continue }
+                let nombres = e.servicios.sorted().map { s -> String in
+                    let k = s.hasPrefix("kTCCService") ? String(s.dropFirst("kTCCService".count)) : s
+                    return Buscador.nombresTCC[k] ?? k
+                }
+                var r = Resto(url: URL(fileURLWithPath: "/private/var/db/tcc/" + cliente), categoria: .permisos, confianza: .probable,
+                              motivo: "Permisos de una app que ya no está instalada (se restablecen con tccutil)")
+                r.titulo = "Permisos de «\(cliente)»"
+                r.detalle = nombres.joined(separator: ", ")
+                r.tcc = [cliente]
+                r.requiereAdmin = e.sistema
+                r.dueno = l
+                res.append(r)
+            }
+        }
+
+        // Ítems de inicio («Abrir al iniciar sesión») cuya app ya no existe
+        if ajustes.huerfanosInicio {
+            for (nombre, ruta) in ItemsInicio.listar() {
+                let existe = !ruta.isEmpty && ruta != "missing value" && FileManager.default.fileExists(atPath: ruta)
+                guard !existe else { continue }
+                var r = Resto(url: URL(fileURLWithPath: "/login-item/" + nombre), categoria: .arranque, confianza: .probable,
+                              motivo: "Abrir al iniciar sesión: la app ya no existe")
+                r.titulo = "Ítem de inicio «\(nombre)»"
+                r.detalle = ruta.isEmpty || ruta == "missing value" ? "Sin ruta" : Formato.ruta(URL(fileURLWithPath: ruta))
+                r.itemInicio = nombre
+                r.dueno = nombre
                 res.append(r)
             }
         }

@@ -6,16 +6,20 @@ enum Borrador {
     struct Resultado {
         var movidos: [Resto] = []
         var fallos: [(Resto, String)] = []
+        var destinos: [String: String] = [:]   // ruta original → ruta en la Papelera
         var cancelado = false
+        var dock = false
     }
 
     static let fm = FileManager.default
     static let home = FileManager.default.homeDirectoryForCurrentUser
+    static func q(_ s: String) -> String { Admin.q(s) }
 
     /// Se llama fuera del hilo principal.
-    static func borrar(_ restos: [Resto], app: AppInfo?) -> Resultado {
+    static func borrar(_ todos: [Resto], apps: [AppInfo]) -> Resultado {
         var res = Resultado()
-        if let app { cerrar(app) }
+        let restos = todos.filter { !$0.soloInfo }
+        apps.forEach(cerrar)
 
         // Detener los agentes de usuario antes de borrar sus plists.
         let uid = getuid()
@@ -35,13 +39,20 @@ enum Borrador {
                 else { res.fallos.append((r, "tccutil no pudo restablecer los permisos")) }
                 continue
             }
-            if r.recibo != nil || r.requiereAdmin { admin.append(r); continue }
+            if let nombre = r.itemInicio {
+                if ItemsInicio.borrar(nombre) { res.movidos.append(r) }
+                else { res.fallos.append((r, "macOS no dejó quitar el ítem de inicio (revisa el permiso de Automatización)")) }
+                continue
+            }
+            if r.recibo != nil || r.requiereAdmin || r.deRoot { admin.append(r); continue }
             do {
-                try fm.trashItem(at: r.url, resultingItemURL: nil)
+                var destino: NSURL?
+                try fm.trashItem(at: r.url, resultingItemURL: &destino)
                 res.movidos.append(r)
+                if let d = destino?.path { res.destinos[r.id] = d }
                 Log.write("papelera: \(r.id)")
             } catch {
-                if !fm.fileExists(atPath: r.url.path) && (try? r.url.checkResourceIsReachable()) != true {
+                if (try? fm.attributesOfItem(atPath: r.url.path)) == nil {
                     res.movidos.append(r)          // ya no estaba
                 } else {
                     Log.write("papelera: sin permiso para \(r.id) (\(error.localizedDescription)); se intenta como administrador")
@@ -50,9 +61,16 @@ enum Borrador {
             }
         }
         if !admin.isEmpty { comoAdministrador(admin, &res) }
+
         // Que macOS olvide las preferencias que tenía en memoria (si no, la app podría volver a escribirlas).
         if res.movidos.contains(where: { $0.categoria == .preferencias }) {
             Buscador.ejecutar("/usr/bin/killall", ["-u", NSUserName(), "cfprefsd"])
+        }
+        // Quitar del Dock las apps desinstaladas.
+        let movidas = Set(res.movidos.filter { $0.categoria == .app }.map(\.id))
+        let quitadas = apps.filter { movidas.contains($0.id) }
+        if Ajustes.shared.quitarDelDock && !quitadas.isEmpty {
+            res.dock = Dock.quitar(quitadas)
         }
         return res
     }
@@ -73,11 +91,8 @@ enum Borrador {
         Thread.sleep(forTimeInterval: 0.5)
     }
 
-    static func q(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
-
     static func comoAdministrador(_ restos: [Resto], _ res: inout Resultado) {
         var s = """
-        #!/bin/bash
         TRASH=\(q(home.appendingPathComponent(".Trash").path))
         mover() {
           local src="$1" name stem ext dest i=2
@@ -85,7 +100,7 @@ enum Borrador {
           if [[ "$name" == *.* && "$name" != .* ]]; then stem="${name%.*}"; ext=".${name##*.}"; else stem="$name"; ext=""; fi
           dest="$TRASH/$name"
           while [ -e "$dest" ]; do dest="$TRASH/$stem $i$ext"; i=$((i+1)); done
-          if err=$(/bin/mv "$src" "$dest" 2>&1); then printf 'OK\\t%s\\n' "$src"; else printf 'FALLO\\t%s\\t%s\\n' "$src" "$err"; fi
+          if err=$(/bin/mv "$src" "$dest" 2>&1); then printf 'OK\\t%s\\t%s\\n' "$src" "$dest"; else printf 'FALLO\\t%s\\t%s\\n' "$src" "$err"; fi
         }
 
         """
@@ -103,50 +118,25 @@ enum Borrador {
             }
         }
 
-        let carpeta = home.appendingPathComponent("Library/Application Support/SinRastro")
-        try? fm.createDirectory(at: carpeta, withIntermediateDirectories: true)
-        let script = carpeta.appendingPathComponent("mover-como-administrador.sh")
-        do {
-            try s.write(to: script, atomically: true, encoding: .utf8)
-            try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
-        } catch {
-            for r in restos { res.fallos.append((r, "No se pudo preparar el borrado")) }
-            return
-        }
-
-        let fuente = """
-        do shell script "/bin/bash " & quoted form of "\(script.path)" with prompt "SinRastro necesita tu contraseña para mover a la Papelera archivos del sistema." with administrator privileges without altering line endings
-        """
-        var salida = ""
-        var codigoError: Int?
-        var mensajeError = ""
-        DispatchQueue.main.sync {
-            var err: NSDictionary?
-            let r = NSAppleScript(source: fuente)?.executeAndReturnError(&err)
-            if let err {
-                codigoError = (err[NSAppleScript.errorNumber] as? Int) ?? -1
-                mensajeError = (err[NSAppleScript.errorMessage] as? String) ?? ""
-            } else {
-                salida = r?.stringValue ?? ""
-            }
-        }
-        try? fm.removeItem(at: script)
-
-        if let codigoError {
-            Log.write("administrador: error \(codigoError) \(mensajeError)")
-            if codigoError == -128 { res.cancelado = true }
-            let texto = codigoError == -128 ? "Cancelaste la contraseña" : "No se pudo obtener permiso de administrador"
+        let (salida, codigo) = Admin.ejecutar(s, motivo: "SinRastro necesita tu contraseña para mover a la Papelera archivos del sistema.")
+        if let codigo {
+            if codigo == -128 { res.cancelado = true }
+            let texto = codigo == -128 ? "Cancelaste la contraseña" : "No se pudo obtener permiso de administrador"
             for r in restos { res.fallos.append((r, texto)) }
             return
         }
 
         var ok = Set<String>()
         var errores: [String: String] = [:]
-        for linea in salida.split(whereSeparator: { $0 == "\n" || $0 == "\r" }) {
+        for linea in (salida ?? "").split(whereSeparator: { $0 == "\n" || $0 == "\r" }) {
             let partes = linea.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
             guard partes.count >= 2 else { continue }
-            if partes[0] == "OK" { ok.insert(partes[1]) }
-            else if partes[0] == "FALLO" { errores[partes[1]] = partes.count > 2 ? partes[2] : "Error desconocido" }
+            if partes[0] == "OK" {
+                ok.insert(partes[1])
+                if partes.count > 2 { res.destinos[partes[1]] = partes[2] }
+            } else if partes[0] == "FALLO" {
+                errores[partes[1]] = partes.count > 2 ? partes[2] : "Error desconocido"
+            }
         }
         for r in restos {
             if ok.contains(r.id) {
@@ -158,5 +148,44 @@ enum Borrador {
                 Log.write("fallo (administrador): \(r.id): \(e)")
             }
         }
+    }
+
+    // MARK: - Devolver a su sitio (desde el historial)
+
+    struct ResultadoRestaurar {
+        var devueltos = 0
+        var noEstaban = 0
+        var ocupados = 0
+        var fallos = 0
+    }
+
+    static func restaurar(_ destinos: [String: String]) -> ResultadoRestaurar {
+        var r = ResultadoRestaurar()
+        var admin: [(String, String)] = []
+        for (original, papelera) in destinos.sorted(by: { $0.key.count < $1.key.count }) {
+            guard (try? fm.attributesOfItem(atPath: papelera)) != nil else { r.noEstaban += 1; continue }
+            if (try? fm.attributesOfItem(atPath: original)) != nil { r.ocupados += 1; continue }
+            let padre = URL(fileURLWithPath: original).deletingLastPathComponent()
+            do {
+                try fm.createDirectory(at: padre, withIntermediateDirectories: true)
+                try fm.moveItem(atPath: papelera, toPath: original)
+                r.devueltos += 1
+                Log.write("devuelto: \(original)")
+            } catch {
+                admin.append((papelera, original))
+            }
+        }
+        if !admin.isEmpty {
+            var s = ""
+            for (de, a) in admin {
+                s += "/bin/mkdir -p \(q(URL(fileURLWithPath: a).deletingLastPathComponent().path)) && /bin/mv \(q(de)) \(q(a)) && echo OK || echo FALLO\n"
+            }
+            let (salida, _) = Admin.ejecutar(s, motivo: "SinRastro necesita tu contraseña para devolver archivos del sistema a su sitio.")
+            let lineas = (salida ?? "").split(whereSeparator: { $0 == "\n" || $0 == "\r" })
+            let oks = lineas.filter { $0 == "OK" }.count
+            r.devueltos += oks
+            r.fallos += admin.count - oks
+        }
+        return r
     }
 }

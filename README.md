@@ -1,8 +1,8 @@
+<p align="center"><img src="assets/banner.png" alt="SinRastro"></p>
+
 # SinRastro
 
 Desinstalador sencillo para macOS. Borra una app y **todos** sus restos: contenedores, grupos de apps, agentes y servicios de arranque, preferencias, cachés, recibos de instalación y demás. También encuentra restos de apps que ya borraste.
-
-<p align="center"><img src="assets/icon.png" width="160" alt="Icono de SinRastro"></p>
 
 ## Qué hace
 
@@ -10,13 +10,20 @@ Desinstalador sencillo para macOS. Borra una app y **todos** sus restos: contene
 - **Busca en toda la Librería**, la tuya y la del sistema: Application Support, Caches, Preferences (también ByHost), Containers, Group Containers, Saved Application State, HTTPStorages, WebKit, Cookies, Logs e informes de fallos, LaunchAgents, LaunchDaemons, PrivilegedHelperTools, extensiones y complementos, y las carpetas temporales de `/private/var/folders`.
 - **Permisos de privacidad** (cámara, micrófono, Acceso total al disco…): los restablece con `tccutil`.
 - **Enlaces de terminal** que apuntan dentro de la app (como `code` o `subl`) y **carpetas de iCloud Drive** de la app (estas no se marcan por defecto, porque se borran en todos tus dispositivos).
+- **Fichas de Homebrew**: usa la lista de rutas exactas que Homebrew tiene para cada app conocida (se descarga de formulae.brew.sh y se actualiza cada semana).
+- **Extensiones del sistema, de red y VPN** de la app: las enseña y explica cómo desactivarlas.
+- **Librería de root** (`/private/var/root/Library`), opcional y con contraseña.
 - **Recibos de paquetes.** Si la app se instaló con un .pkg, lista los archivos que puso el instalador y borra el recibo (`pkgutil --forget`).
 - **Agentes de arranque.** Los detiene con `launchctl bootout` antes de borrar su plist.
 - **Niveles de confianza**: *Seguro* (coincide el Bundle ID o un grupo de la app), *Probable* (mismo nombre o fabricante) y *Dudoso* (nombre parecido). Todos van marcados, salvo lo **compartido** con otra app instalada del mismo fabricante.
 - **Nunca borra nada del todo**: todo va a la Papelera. Lo que es del sistema se mueve con una sola petición de contraseña.
 - **Restablecer**: borra solo los datos y ajustes; la app se queda instalada como recién instalada.
-- **Menú contextual del Finder**: clic derecho sobre una app › Servicios (o Acciones rápidas) › «Desinstalar con SinRastro» o «Restablecer con SinRastro».
-- **Restos huérfanos**: busca archivos con el identificador de apps que ya no están instaladas.
+- **Menú contextual del Finder**: clic derecho sobre una app › SinRastro › Desinstalar o Restablecer (extensión Finder Sync, se activa o desactiva en Ajustes).
+- **Varias apps a la vez** (⌘ clic en la lista) y lista ordenable por nombre, tamaño o último uso.
+- **Quita la app del Dock** al desinstalarla.
+- **Devolver a su sitio** desde el Historial, mientras siga en la Papelera.
+- **Exclusiones**: carpetas o archivos que SinRastro no tocará nunca.
+- **Restos huérfanos**: archivos, permisos de privacidad e ítems de inicio de apps que ya no están instaladas.
 - **Historial** de lo que se ha movido a la Papelera.
 - Puedes arrastrar una app a la ventana o al icono del Dock.
 
@@ -33,13 +40,21 @@ No se queda en segundo plano ni vigila la Papelera: la abres cuando quieres desi
 
 ## Compilación
 
-Cada cambio en `main` se compila en GitHub Actions (macOS). El zip queda en la rama `app` y el registro de compilación en la rama `registro`. Para compilar en local hacen falta las Command Line Tools de Xcode:
+Cada cambio en `main` se compila en GitHub Actions (macOS). El zip (`SinRastro_vX.Y.Z.zip`) queda en la rama `app` y el registro de compilación en la rama `registro`. Para compilar en local hacen falta las Command Line Tools de Xcode:
 
 ```bash
 ./build.sh        # crea build/SinRastro.app
 ```
 
 La app se firma con el mismo certificado propio y estable que BrilloSolar (secretos `SIGN_P12` y `SIGN_P12_PASSWORD`), para que macOS conserve los permisos entre versiones. Sin esos secretos se firma ad hoc.
+
+## Identidad
+
+| Para fondos claros | Para fondos oscuros |
+|---|---|
+| <img src="assets/sinrastro-claro.png" width="320"> | <img src="assets/sinrastro-oscuro.png" width="320"> |
+
+Los recursos (icono, logo sin recuadro en dos versiones, logo con nombre y banner) se generan con `assets/draw_icon.py`.
 
 ## Diagnóstico
 

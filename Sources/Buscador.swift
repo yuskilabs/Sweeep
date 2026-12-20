@@ -133,8 +133,12 @@ enum Buscador {
         for r in comandos(app) { add(r) }
         for r in icloud(h) { add(r) }
         if let r = permisos(h) { add(r) }
+        let ajustes = Ajustes.shared
+        if ajustes.usarHomebrew { for r in Homebrew.restos(app, oh) { add(r) } }
+        if ajustes.mostrarSistema { for r in Sistema.restos(h) { add(r) } }
+        if ajustes.buscarEnRoot { for r in Root.restos(h, oh) { add(r) } }
 
-        return terminar(Array(res.values))
+        return Array(res.values)    // Store junta las de varias apps y llama a terminar()
     }
 
     /// Quita lo que está dentro de otro resto, calcula tamaños y permisos y ordena.
@@ -142,9 +146,11 @@ enum Buscador {
         let orden = lista.sorted { $0.id.count < $1.id.count }
         var carpetas: [String] = []
         var res: [Resto] = []
+        let ajustes = Ajustes.shared
         for var r in orden {
             if carpetas.contains(where: { r.id.hasPrefix($0 + "/") }) { continue }
-            if r.esArchivo {
+            if (r.esArchivo || r.deRoot) && ajustes.estaExcluido(r.id) { continue }
+            if r.esArchivo && !r.deRoot {
                 if esCarpeta(r.url) { carpetas.append(r.id) }
                 r.tamano = tamano(r.url)
                 r.requiereAdmin = requiereAdmin(r.url)

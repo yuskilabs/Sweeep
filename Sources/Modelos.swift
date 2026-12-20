@@ -19,7 +19,7 @@ enum Confianza: Int, Comparable {
 // MARK: - Tipo de resto (para agrupar en la lista)
 
 enum Categoria: Int, CaseIterable, Comparable {
-    case app, arranque, comandos, contenedores, soporte, preferencias, permisos, icloud, caches, estado, web, registros, extensiones, paquete, otros
+    case app, arranque, sistema, comandos, contenedores, soporte, preferencias, permisos, icloud, caches, estado, web, registros, extensiones, paquete, otros
 
     /// Lo que se borra al restablecer (datos y ajustes, no la app ni lo que instaló).
     var esDato: Bool {
@@ -35,6 +35,7 @@ enum Categoria: Int, CaseIterable, Comparable {
         switch self {
         case .app: return "Aplicación"
         case .arranque: return "Agentes y servicios de arranque"
+        case .sistema: return "Extensiones del sistema y de red"
         case .comandos: return "Comandos de terminal"
         case .permisos: return "Permisos de privacidad"
         case .icloud: return "Datos en iCloud"
@@ -55,6 +56,7 @@ enum Categoria: Int, CaseIterable, Comparable {
         switch self {
         case .app: return "app"
         case .arranque: return "power"
+        case .sistema: return "cpu"
         case .comandos: return "terminal"
         case .permisos: return "hand.raised"
         case .icloud: return "icloud"
@@ -95,9 +97,13 @@ struct Resto: Identifiable, Hashable {
     var detalle: String?         // segunda línea si no es un archivo
     var tcc: [String] = []       // Bundle IDs cuyos permisos de privacidad se restablecen con tccutil
     var aviso: String?           // si hay aviso, no se marca por defecto
+    var soloInfo = false         // se enseña pero no se borra (extensiones del sistema, VPN)
+    var ajustesURL: String?      // panel de Ajustes relacionado
+    var itemInicio: String?      // nombre de un ítem de inicio («Abrir al iniciar sesión»)
+    var deRoot = false           // en /private/var/root: solo se ve y se borra con contraseña
 
-    var marcadoPorDefecto: Bool { !compartido && aviso == nil }
-    var esArchivo: Bool { recibo == nil && tcc.isEmpty }
+    var marcadoPorDefecto: Bool { !compartido && aviso == nil && !soloInfo }
+    var esArchivo: Bool { recibo == nil && tcc.isEmpty && !soloInfo && itemInicio == nil }
 }
 
 // MARK: - Una app instalada
@@ -116,6 +122,8 @@ struct AppInfo: Identifiable, Hashable {
     var idsInternos: [String] = []
     var etiquetasArranque: [String] = []
     var completa = false
+    var tamano: Int64?
+    var ultimoUso: Date?
 }
 
 // MARK: - Historial
@@ -126,6 +134,8 @@ struct EntradaHistorial: Codable, Identifiable {
     let app: String
     let elementos: [String]
     let bytes: Int64
+    var destinos: [String: String]?   // ruta original → ruta en la Papelera
+    var restaurado: Bool?
 }
 
 // MARK: - Formatos
@@ -142,6 +152,18 @@ enum Formato {
         if p == home { return "~" }
         if p.hasPrefix(home + "/") { return "~" + p.dropFirst(home.count) }
         return p
+    }
+
+    static let relativa: RelativeDateTimeFormatter = {
+        let f = RelativeDateTimeFormatter()
+        f.locale = Locale(identifier: "es_ES")
+        f.unitsStyle = .full
+        return f
+    }()
+
+    static func uso(_ d: Date?) -> String {
+        guard let d else { return "sin datos de uso" }
+        return "usada " + relativa.localizedString(for: d, relativeTo: Date())
     }
 
     static let fecha: DateFormatter = {

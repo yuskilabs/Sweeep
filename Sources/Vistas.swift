@@ -2,13 +2,47 @@ import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
 
+extension Color {
+    /// El turquesa del icono.
+    static let turquesa = Color(red: 0.22, green: 0.82, blue: 0.72)
+}
+
+/// Logo sin recuadro, en su versión para fondo claro u oscuro.
+struct Logo: View {
+    @Environment(\.colorScheme) var esquema
+    var tamano: CGFloat = 24
+
+    var body: some View {
+        let nombre = esquema == .dark ? "LogoOscuro" : "LogoClaro"
+        return Group {
+            if let img = NSImage(named: nombre) {
+                Image(nsImage: img).resizable().interpolation(.high)
+            } else {
+                Image(nsImage: NSApp.applicationIconImage).resizable()
+            }
+        }
+        .frame(width: tamano, height: tamano)
+    }
+}
+
+/// «SinRastro» con el logo, como en la marca.
+struct Marca: View {
+    var body: some View {
+        HStack(spacing: 7) {
+            Logo(tamano: 24)
+            (Text("Sin") + Text("Rastro").foregroundColor(.turquesa))
+                .font(.system(size: 17, weight: .medium, design: .rounded))
+        }
+    }
+}
+
 struct ContentView: View {
     @EnvironmentObject var store: Store
 
     var body: some View {
         NavigationSplitView {
             BarraLateral()
-                .navigationSplitViewColumnWidth(min: 230, ideal: 270, max: 360)
+                .navigationSplitViewColumnWidth(min: 250, ideal: 290, max: 380)
         } detail: {
             VStack(spacing: 0) {
                 if !store.accesoTotal { AvisoAcceso() }
@@ -18,19 +52,8 @@ struct ContentView: View {
                 case .historial: VistaHistorial()
                 }
             }
-            .frame(minWidth: 560)
+            .frame(minWidth: 600)
             .navigationTitle("")
-            .toolbar {
-                ToolbarItem(placement: .navigation) {
-                    HStack(spacing: 9) {
-                        Image(nsImage: NSApp.applicationIconImage)
-                            .resizable()
-                            .frame(width: 30, height: 30)
-                        Text("SinRastro")
-                            .font(.system(size: 20, weight: .bold, design: .rounded))
-                    }
-                }
-            }
         }
         .onDrop(of: [UTType.fileURL], isTargeted: nil) { providers in
             store.recibirArrastre(providers)
@@ -38,7 +61,8 @@ struct ContentView: View {
         .confirmationDialog(store.tituloConfirmacion,
                             isPresented: $store.confirmando,
                             titleVisibility: .visible) {
-            Button("Mover a la Papelera", role: .destructive) { store.borrarConfirmado() }
+            Button(store.accion == .restablecer && store.modo == .apps ? "Restablecer" : "Mover a la Papelera",
+                   role: .destructive) { store.borrarConfirmado() }
             Button("Cancelar", role: .cancel) {}
         } message: {
             Text(store.textoConfirmacion)
@@ -49,7 +73,7 @@ struct ContentView: View {
         } message: {
             Text(store.mensaje?.texto ?? "")
         }
-        .frame(minWidth: 860, minHeight: 540)
+        .frame(minWidth: 900, minHeight: 560)
     }
 }
 
@@ -60,52 +84,117 @@ struct BarraLateral: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            HStack {
+                Marca()
+                Spacer()
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 4)
+            .padding(.bottom, 8)
+
             Picker("", selection: $store.modo) {
                 ForEach(Store.Modo.allCases) { m in Text(m.rawValue).tag(m) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .padding(10)
+            .padding(.horizontal, 10)
+            .padding(.bottom, 8)
 
             if store.modo == .apps {
-                TextField("Buscar app", text: $store.busqueda)
-                    .textFieldStyle(.roundedBorder)
-                    .padding(.horizontal, 10)
-                    .padding(.bottom, 6)
+                HStack(spacing: 6) {
+                    TextField("Buscar app", text: $store.busqueda)
+                        .textFieldStyle(.roundedBorder)
+                    Picker("", selection: $store.orden) {
+                        ForEach(Store.Orden.allCases) { o in Text(o.rawValue).tag(o) }
+                    }
+                    .labelsHidden()
+                    .frame(width: 112)
+                    .help("Ordenar la lista")
+                }
+                .padding(.horizontal, 10)
+                .padding(.bottom, 6)
                 if store.cargandoApps {
                     Spacer()
                     ProgressView("Leyendo apps…")
                     Spacer()
                 } else {
-                    List(selection: $store.seleccion) {
+                    List(selection: $store.seleccionadas) {
                         ForEach(store.appsFiltradas) { a in
-                            HStack(spacing: 8) {
-                                Image(nsImage: store.icono(a.url))
-                                    .resizable()
-                                    .frame(width: 22, height: 22)
-                                Text(a.nombreVisible).lineLimit(1)
-                            }
-                            .tag(Optional(a.id))
-                            .contextMenu {
-                                Button("Mostrar en el Finder") { NSWorkspace.shared.activateFileViewerSelecting([a.url]) }
-                            }
+                            FilaApp(app: a, orden: store.orden)
+                                .tag(a.id)
+                                .contextMenu {
+                                    Button("Mostrar en el Finder") { NSWorkspace.shared.activateFileViewerSelecting([a.url]) }
+                                }
                         }
                     }
                     .listStyle(.sidebar)
                 }
-                Text("También puedes arrastrar una app aquí o al icono del Dock.")
+                Text(store.completandoApps ? "Calculando tamaños y uso…" : "⌘ clic para elegir varias. También puedes arrastrar apps aquí o al Dock.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                    .padding(10)
+                    .padding(.horizontal, 10)
+                    .padding(.top, 6)
             } else if store.modo == .huerfanos {
                 TextoLateral(icono: "questionmark.folder",
                              texto: "Busca restos de apps que ya no están instaladas, por ejemplo las que borraste arrastrándolas a la Papelera.")
             } else {
                 TextoLateral(icono: "clock.arrow.circlepath",
-                             texto: "Lo que SinRastro ha movido a la Papelera. Mientras no la vacíes, puedes recuperarlo.")
+                             texto: "Lo que SinRastro ha movido a la Papelera. Mientras no la vacíes, puedes devolverlo a su sitio.")
+            }
+            BotonAjustes()
+                .padding(10)
+        }
+    }
+}
+
+struct FilaApp: View {
+    @EnvironmentObject var store: Store
+    let app: AppInfo
+    let orden: Store.Orden
+
+    var body: some View {
+        HStack(spacing: 9) {
+            Image(nsImage: store.icono(app.url))
+                .resizable()
+                .frame(width: 26, height: 26)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(app.nombreVisible).lineLimit(1)
+                if orden != .nombre {
+                    Text(detalle)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
         }
+        .padding(.vertical, 1)
+    }
+
+    var detalle: String {
+        let t = app.tamano.map { Formato.tamano($0) } ?? "…"
+        return orden == .uso ? "\(Formato.uso(app.ultimoUso)) · \(t)" : "\(t) · \(Formato.uso(app.ultimoUso))"
+    }
+}
+
+struct BotonAjustes: View {
+    var body: some View {
+        Group {
+            if #available(macOS 14.0, *) {
+                SettingsLink {
+                    Label("Ajustes", systemImage: "gearshape")
+                        .frame(maxWidth: .infinity)
+                }
+            } else {
+                Button {
+                    NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+                } label: {
+                    Label("Ajustes", systemImage: "gearshape")
+                        .frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .controlSize(.large)
     }
 }
 
@@ -141,81 +230,104 @@ struct AvisoAcceso: View {
     }
 }
 
-// MARK: - Detalle de una app
+// MARK: - Detalle de una o varias apps
 
 struct DetalleApp: View {
     @EnvironmentObject var store: Store
 
     var body: some View {
-        if let app = store.appActual {
+        if store.seleccionadas.isEmpty {
+            Bienvenida()
+        } else {
             VStack(spacing: 0) {
-                Cabecera(app: app)
+                Cabecera()
                 Divider()
                 if store.analizando {
                     Spacer()
-                    ProgressView("Buscando restos…")
+                    ProgressView(store.varias ? "Buscando restos de \(store.seleccionadas.count) apps…" : "Buscando restos…")
                     Spacer()
                 } else {
-                    ListaRestos(restos: store.restosVisibles, marcados: $store.marcados, porDueno: false)
+                    ListaRestos(restos: store.restosVisibles, marcados: $store.marcados, porDueno: store.varias)
                 }
                 Divider()
                 BarraAccion(restos: store.restosVisibles, marcados: $store.marcados, modo: .apps)
             }
-        } else {
-            Bienvenida()
         }
     }
 }
 
 struct Cabecera: View {
     @EnvironmentObject var store: Store
-    let app: AppInfo
 
     var body: some View {
-        HStack(alignment: .center, spacing: 14) {
-            Image(nsImage: store.icono(app.url))
-                .resizable()
-                .frame(width: 56, height: 56)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(app.nombreVisible).font(.title2.bold())
-                Text(app.version.isEmpty ? app.bundleID : "Versión \(app.version) · \(app.bundleID)")
-                    .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
-                if let t = app.teamID {
-                    Text("Desarrollador (Team ID): \(t)").font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-                }
-            }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 8) {
-                Picker("", selection: $store.accion) {
-                    ForEach(Store.Accion.allCases) { a in Text(a.rawValue).tag(a) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 230)
-                HStack(spacing: 8) {
-                    Button { NSWorkspace.shared.activateFileViewerSelecting([app.url]) } label: {
-                        Label("Mostrar", systemImage: "magnifyingglass")
+        VStack(spacing: 0) {
+            HStack(alignment: .center, spacing: 14) {
+                if let app = store.appActual {
+                    Image(nsImage: store.icono(app.url))
+                        .resizable()
+                        .frame(width: 56, height: 56)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(app.nombreVisible).font(.title2.bold())
+                        Text(app.version.isEmpty ? app.bundleID : "Versión \(app.version) · \(app.bundleID)")
+                            .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+                        Text(lineaExtra(app)).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                     }
-                    Button { store.reanalizar() } label: {
-                        Label("Volver a buscar", systemImage: "arrow.clockwise")
+                } else {
+                    HStack(spacing: -14) {
+                        ForEach(store.appsSeleccionadas.prefix(6)) { a in
+                            Image(nsImage: store.icono(a.url)).resizable().frame(width: 46, height: 46)
+                        }
                     }
-                    .disabled(store.analizando)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("\(store.seleccionadas.count) apps").font(.title2.bold())
+                        Text(store.appsSeleccionadas.map(\.nombreVisible).joined(separator: ", "))
+                            .font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                    }
                 }
-                .controlSize(.small)
-            }
-        }
-        .padding(16)
-        if store.accion == .restablecer {
-            HStack(spacing: 8) {
-                Image(systemName: "arrow.counterclockwise.circle.fill").foregroundColor(Color.turquesa)
-                Text("Restablecer borra sus datos y ajustes. La app se queda instalada y se abrirá como recién instalada.")
-                    .font(.callout)
                 Spacer()
+                VStack(alignment: .trailing, spacing: 8) {
+                    Picker("", selection: $store.accion) {
+                        ForEach(Store.Accion.allCases) { a in Text(a.rawValue).tag(a) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(width: 230)
+                    HStack(spacing: 8) {
+                        if let app = store.appActual {
+                            Button { NSWorkspace.shared.activateFileViewerSelecting([app.url]) } label: {
+                                Label("Mostrar", systemImage: "magnifyingglass")
+                            }
+                        }
+                        Button { store.reanalizar() } label: {
+                            Label("Volver a buscar", systemImage: "arrow.clockwise")
+                        }
+                        .disabled(store.analizando)
+                    }
+                    .controlSize(.small)
+                }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .background(Color.turquesa.opacity(0.10))
+            .padding(16)
+            if store.accion == .restablecer {
+                HStack(spacing: 8) {
+                    Image(systemName: "arrow.counterclockwise.circle.fill").foregroundColor(.turquesa)
+                    Text("Restablecer borra sus datos y ajustes. La app se queda instalada y se abrirá como recién instalada.")
+                        .font(.callout)
+                    Spacer()
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(Color.turquesa.opacity(0.10))
+            }
         }
+    }
+
+    func lineaExtra(_ app: AppInfo) -> String {
+        var partes: [String] = []
+        if let t = app.teamID { partes.append("Team ID \(t)") }
+        if let s = app.tamano { partes.append(Formato.tamano(s)) }
+        partes.append(Formato.uso(app.ultimoUso))
+        if Homebrew.ficha(app) != nil { partes.append("con ficha de Homebrew") }
+        return partes.joined(separator: " · ")
     }
 }
 
@@ -223,15 +335,13 @@ struct Bienvenida: View {
     var body: some View {
         VStack(spacing: 14) {
             Spacer()
-            Image(nsImage: NSApp.applicationIconImage)
-                .resizable()
-                .frame(width: 110, height: 110)
-            Text("Elige una app de la lista o arrástrala aquí").font(.title3)
-            Text("SinRastro busca sus preferencias, contenedores, agentes de arranque, cachés, recibos de instalación y demás restos, y lo manda todo a la Papelera.")
+            Logo(tamano: 120)
+            Text("Elige una o varias apps, o arrástralas aquí").font(.title3)
+            Text("SinRastro busca sus preferencias, contenedores, agentes de arranque, cachés, permisos, recibos de instalación y demás restos, y lo manda todo a la Papelera.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: 440)
+                .frame(maxWidth: 460)
             Spacer()
         }
         .padding()
@@ -257,8 +367,10 @@ struct ListaRestos: View {
     var grupos: [GrupoRestos] {
         if porDueno {
             let dic = Dictionary(grouping: restos) { $0.dueno ?? "?" }
-            return dic.keys.sorted().map { k in
-                GrupoRestos(id: k, titulo: k, icono: "questionmark.folder", restos: dic[k]!)
+            return dic.keys.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }.map { k in
+                GrupoRestos(id: k, titulo: k, icono: "square.stack.3d.up", restos: dic[k]!.sorted {
+                    $0.categoria != $1.categoria ? $0.categoria < $1.categoria : $0.id < $1.id
+                })
             }
         }
         let dic = Dictionary(grouping: restos) { $0.categoria }
@@ -285,21 +397,34 @@ struct ListaRestos: View {
                                 set: { v in if v { marcados.insert(r.id) } else { marcados.remove(r.id) } }))
                         }
                     } header: {
-                        HStack {
-                            Label(g.titulo, systemImage: g.icono)
-                            Spacer()
-                            Button(g.restos.allSatisfy({ marcados.contains($0.id) }) ? "Desmarcar" : "Marcar") {
-                                let ids = g.restos.map(\.id)
-                                if g.restos.allSatisfy({ marcados.contains($0.id) }) { marcados.subtract(ids) } else { marcados.formUnion(ids) }
-                            }
-                            .buttonStyle(.borderless)
-                            .font(.caption)
-                            Text(Formato.tamano(g.total)).monospacedDigit()
-                        }
+                        CabeceraGrupo(grupo: g, marcados: $marcados)
                     }
                 }
             }
             .listStyle(.inset)
+        }
+    }
+}
+
+struct CabeceraGrupo: View {
+    let grupo: GrupoRestos
+    @Binding var marcados: Set<String>
+
+    var body: some View {
+        let borrables = grupo.restos.filter { !$0.soloInfo }
+        let todos = !borrables.isEmpty && borrables.allSatisfy { marcados.contains($0.id) }
+        return HStack {
+            Label(grupo.titulo, systemImage: grupo.icono)
+            Spacer()
+            if !borrables.isEmpty {
+                Button(todos ? "Desmarcar" : "Marcar") {
+                    let ids = borrables.map(\.id)
+                    if todos { marcados.subtract(ids) } else { marcados.formUnion(ids) }
+                }
+                .buttonStyle(.borderless)
+                .font(.caption)
+            }
+            Text(Formato.tamano(grupo.total)).monospacedDigit()
         }
     }
 }
@@ -310,9 +435,16 @@ struct FilaResto: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Toggle("", isOn: $marcado)
-                .labelsHidden()
-                .toggleStyle(.checkbox)
+            if resto.soloInfo {
+                Image(systemName: "info.circle.fill")
+                    .foregroundColor(.orange)
+                    .frame(width: 16)
+                    .help("Solo informativo: no se borra desde aquí")
+            } else {
+                Toggle("", isOn: $marcado)
+                    .labelsHidden()
+                    .toggleStyle(.checkbox)
+            }
             if resto.esArchivo {
                 Image(nsImage: NSWorkspace.shared.icon(forFile: resto.url.path))
                     .resizable()
@@ -334,16 +466,23 @@ struct FilaResto: View {
                     Label(aviso, systemImage: "exclamationmark.triangle.fill")
                         .font(.caption2)
                         .foregroundColor(.orange)
+                        .lineLimit(2)
                 }
             }
             Spacer(minLength: 8)
-            if resto.requiereAdmin {
+            if let a = resto.ajustesURL, let u = URL(string: a) {
+                Button("Abrir Ajustes") { NSWorkspace.shared.open(u) }
+                    .controlSize(.small)
+            }
+            if resto.requiereAdmin || resto.deRoot {
                 Image(systemName: "lock.fill")
                     .foregroundStyle(.secondary)
                     .help("Es del sistema: hará falta tu contraseña")
             }
-            Insignia(confianza: resto.confianza, compartido: resto.compartido)
-            Text(resto.esArchivo ? Formato.tamano(resto.tamano) : "")
+            if !resto.soloInfo {
+                Insignia(confianza: resto.confianza, compartido: resto.compartido)
+            }
+            Text(resto.esArchivo || resto.deRoot ? Formato.tamano(resto.tamano) : "")
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
                 .frame(width: 78, alignment: .trailing)
@@ -352,7 +491,7 @@ struct FilaResto: View {
             }
             .buttonStyle(.borderless)
             .help("Mostrar en el Finder")
-            .disabled(!resto.esArchivo)
+            .disabled(!resto.esArchivo || resto.deRoot)
         }
         .padding(.vertical, 2)
     }
@@ -381,6 +520,38 @@ struct Insignia: View {
     }
 }
 
+// MARK: - Barra inferior
+
+struct BotonMarcar: View {
+    let titulo: String
+    let icono: String
+    let accion: () -> Void
+
+    var body: some View {
+        Button(action: accion) {
+            HStack(spacing: 7) {
+                Image(systemName: icono)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(.turquesa)
+                Text(titulo)
+                    .font(.system(size: 13, weight: .medium))
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color.primary.opacity(0.05))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(Color.primary.opacity(0.10), lineWidth: 1)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 struct BarraAccion: View {
     @EnvironmentObject var store: Store
     let restos: [Resto]
@@ -388,18 +559,19 @@ struct BarraAccion: View {
     let modo: Store.Modo
 
     var body: some View {
-        let sel = restos.filter { marcados.contains($0.id) }
+        let borrables = restos.filter { !$0.soloInfo }
+        let sel = borrables.filter { marcados.contains($0.id) }
         let total = sel.reduce(Int64(0)) { $0 + $1.tamano }
         let restablecer = modo == .apps && store.accion == .restablecer
-        return HStack(spacing: 16) {
-            VStack(alignment: .leading, spacing: 4) {
-                Button("Marcar todo") { marcados.formUnion(restos.map(\.id)) }
-                    .disabled(restos.isEmpty)
-                Button("Desmarcar todo") { marcados.subtract(restos.map(\.id)) }
-                    .disabled(sel.isEmpty)
+        return HStack(spacing: 12) {
+            BotonMarcar(titulo: "Marcar todo", icono: "checkmark.square.fill") {
+                marcados.formUnion(borrables.map(\.id))
             }
-            .buttonStyle(.borderless)
-            .font(.callout)
+            .disabled(borrables.isEmpty)
+            BotonMarcar(titulo: "Desmarcar todo", icono: "square") {
+                marcados.subtract(borrables.map(\.id))
+            }
+            .disabled(sel.isEmpty)
 
             Spacer()
 
@@ -411,7 +583,7 @@ struct BarraAccion: View {
                         Text("\(sel.count)")
                             .font(.system(size: 28, weight: .bold, design: .rounded))
                             .monospacedDigit()
-                        Text("de \(restos.count)")
+                        Text("de \(borrables.count)")
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
@@ -459,11 +631,6 @@ struct BarraAccion: View {
     }
 }
 
-extension Color {
-    /// El turquesa del icono.
-    static let turquesa = Color(red: 0.22, green: 0.82, blue: 0.72)
-}
-
 // MARK: - Huérfanos
 
 struct VistaHuerfanos: View {
@@ -474,13 +641,14 @@ struct VistaHuerfanos: View {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Restos huérfanos").font(.title2.bold())
-                    Text("Archivos con identificador de una app que ya no está instalada en este Mac.")
+                    Text("Archivos, permisos e ítems de inicio de apps que ya no están instaladas en este Mac.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button { store.buscarHuerfanos() } label: {
                     Label(store.huerfanosBuscados ? "Volver a buscar" : "Buscar", systemImage: "magnifyingglass")
                 }
+                .controlSize(.large)
                 .disabled(store.buscandoHuerfanos || store.cargandoApps)
             }
             .padding(16)
@@ -532,25 +700,49 @@ struct VistaHistorial: View {
             } else {
                 List {
                     ForEach(Array(store.historial.reversed())) { e in
-                        DisclosureGroup {
-                            ForEach(e.elementos, id: \.self) { p in
-                                Text(Formato.ruta(URL(fileURLWithPath: p)))
-                                    .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-                            }
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(e.app).bold()
-                                    Text(Formato.fecha.string(from: e.fecha)).font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Text("\(e.elementos.count) elementos · \(Formato.tamano(e.bytes))")
-                                    .monospacedDigit().foregroundStyle(.secondary)
-                            }
-                        }
+                        FilaHistorial(entrada: e)
                     }
                 }
                 .listStyle(.inset)
+            }
+        }
+    }
+}
+
+struct FilaHistorial: View {
+    @EnvironmentObject var store: Store
+    let entrada: EntradaHistorial
+
+    var body: some View {
+        let e = entrada
+        let restaurable = store.sePuedeRestaurar(e)
+        return DisclosureGroup {
+            ForEach(e.elementos, id: \.self) { p in
+                Text(p.hasPrefix("/") ? Formato.ruta(URL(fileURLWithPath: p)) : p)
+                    .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+            }
+        } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(e.app).bold()
+                    Text(Formato.fecha.string(from: e.fecha)).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Text("\(e.elementos.count) elementos · \(Formato.tamano(e.bytes))")
+                    .monospacedDigit().foregroundStyle(.secondary)
+                if e.restaurado == true {
+                    Label("Devuelto", systemImage: "checkmark.circle.fill")
+                        .font(.caption)
+                        .foregroundColor(.turquesa)
+                } else {
+                    Button {
+                        store.restaurar(e)
+                    } label: {
+                        Label("Devolver a su sitio", systemImage: "arrow.uturn.backward")
+                    }
+                    .disabled(!restaurable || store.borrando)
+                    .help(restaurable ? "Saca de la Papelera lo que movió SinRastro y lo deja donde estaba" : "Ya no está en la Papelera")
+                }
             }
         }
     }
