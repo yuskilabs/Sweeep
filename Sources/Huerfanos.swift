@@ -184,6 +184,10 @@ enum Huerfanos {
         let comps = b.split(separator: ".")
         guard comps.count >= 3, let tld = comps.first, (2...4).contains(tld.count),
               tld.allSatisfy({ $0.isLetter && $0.isLowercase }) else { return false }
+        // Registros rotados del sistema («wifi.log.0.bz2», «system.log.3.gz»…) no son identificadores.
+        let extensiones: Set<String> = ["log", "bz2", "gz", "xz", "zip", "txt", "out", "err", "asl", "old", "bak", "tmp"]
+        if comps.contains(where: { $0.allSatisfy(\.isNumber) }) { return false }
+        if comps.dropFirst().contains(where: { extensiones.contains($0.lowercased()) }) { return false }
         return b.allSatisfy { $0.isLetter || $0.isNumber || "._-".contains($0) }
     }
 
