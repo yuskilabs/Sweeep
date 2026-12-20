@@ -27,7 +27,7 @@ final class Store: ObservableObject {
     }
 
     enum Filtro: String, CaseIterable, Identifiable {
-        case todas = "Todas las apps", intel = "Solo Intel (Rosetta)", olvidadas = "Sin usar en 3 meses"
+        case todas = "Todas las apps", intel = "Solo Intel (Rosetta)", olvidadas = "Sin usar en 3 meses", duplicadas = "Duplicadas"
         var id: String { rawValue }
     }
 
