@@ -102,8 +102,9 @@ enum Borrador {
         guard !abiertas.isEmpty else { return true }
         Log.write("cerrando \(abiertas.count) procesos de \(app.bundleID)")
         abiertas.forEach { $0.terminate() }
-        // Hasta 15 s: da tiempo a contestar si la app pregunta por cambios sin guardar
-        for _ in 0..<75 {
+        // Hasta 15 s (5 s si se fuerza): da tiempo a contestar si la app pregunta por cambios sin guardar
+        let forzar = Ajustes.shared.forzarCierre
+        for _ in 0..<(forzar ? 25 : 75) {
             if abiertas.allSatisfy({ $0.isTerminated }) { Thread.sleep(forTimeInterval: 0.3); return true }
             Thread.sleep(forTimeInterval: 0.2)
         }
@@ -111,6 +112,12 @@ enum Borrador {
         let quedan = abiertas.filter { !$0.isTerminated }
         let principal = quedan.filter { $0.bundleIdentifier == app.bundleID }
         quedan.filter { $0.bundleIdentifier != app.bundleID }.forEach { $0.forceTerminate() }
+        if forzar && !principal.isEmpty {
+            Log.write("\(app.bundleID) no se cerró; se fuerza (ajuste activado)")
+            principal.forEach { $0.forceTerminate() }
+            Thread.sleep(forTimeInterval: 0.8)
+            return principal.allSatisfy { $0.isTerminated }
+        }
         if principal.isEmpty { Thread.sleep(forTimeInterval: 0.5); return true }
         Log.write("\(app.bundleID) no se cerró; no se fuerza")
         return false

@@ -105,6 +105,9 @@ enum Huerfanos {
             }
         }
 
+        // Conexiones con extensiones de navegador cuyo programa ya no existe
+        res += OtrosSitios.puentesHuerfanos()
+
         // Librería de root
         if ajustes.buscarEnRoot {
             for (ruta, kb) in Root.entradas() {

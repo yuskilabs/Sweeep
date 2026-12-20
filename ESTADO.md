@@ -1,6 +1,6 @@
 # SinRastro: estado del proyecto
 
-Última actualización: 20/12/2026 · versión: **1.4.3**
+Última actualización: 20/12/2026 · versión: **1.5**
 
 ## Qué es
 
@@ -33,6 +33,8 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - `Sources/Buscador.swift`: ubicaciones donde buscar, recibos .pkg, enlaces de terminal, iCloud, permisos TCC, tamaños.
 - `Sources/Huerfanos.swift`: restos de apps desinstaladas (archivos, permisos, ítems de inicio, root).
 - `Sources/Extras.swift`: administrador (AppleScript con contraseña), Homebrew, Librería de root, extensiones del sistema y VPN, Dock, último uso e ítems de inicio.
+- `Sources/OtrosSitios.swift`: conexiones con extensiones de navegador (NativeMessagingHosts de Chrome, Edge, Brave, Arc, Vivaldi, Opera, Firefox…; seguro si el `path` del JSON apunta dentro de la app; huérfanas si apunta a algo que ya no existe), archivos ocultos de la carpeta de usuario (`~/.app`, `~/.config`, `~/.local/share`, `~/.cache`, con lista de protegidos) y contenedores de servicios (`~/Library/Daemon Containers`, por `MCMMetadataIdentifier`).
+- `Sources/Limpieza.swift`: pestaña Limpieza.
 - `Sources/Borrador.swift`: mover a la Papelera, tccutil, pkgutil --forget, quitar del Dock y devolver a su sitio.
 - `Sources/Vistas.swift`: interfaz.
 - `FinderExt/`: extensión Finder Sync (menú contextual).
@@ -48,7 +50,7 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - Color de la marca: turquesa `#38D1B8` (en fondo claro `#1FA894`), fondo grafito `#2B2F3A`→`#16181E`.
 - Menú del Finder: una sola entrada «SinRastro» con el logo y submenú Desinstalar / Restablecer (extensión Finder Sync; se activa o desactiva en Ajustes con `pluginkit`). El icono del menú es el de la app (con recuadro) a 18 pt, en versión clara u oscura según el modo, con una marca simplificada para tamaños pequeños (`Resources/MenuClaro.png` / `MenuOscuro.png`).
 
-## Funciones actuales (1.4.3)
+## Funciones actuales (1.5)
 
 - Desinstalar y Restablecer (borra datos y ajustes; deja la app), para una o varias apps.
 - Búsqueda en la Librería del usuario y del sistema, `/private/var/folders`, `/Users/Shared`, recibos .pkg, enlaces de terminal, iCloud Drive (sin marcar), permisos TCC, fichas de Homebrew, extensiones del sistema/red y VPN (informativas) y Librería de root (opcional, con contraseña).
@@ -70,10 +72,13 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - 1.3: contraseña de administrador una sola vez por sesión (con Touch ID si macOS lo ofrece), marca con Baloo 2 (Sin 500 / Rastro 800) dentro de la app, banner apaisado 1280×400 sin «yuskilabs».
 - 1.4: pestaña Limpieza (cachés, registros, instaladores en Descargas), desinstalar también de Homebrew, permisos delicados con enlace a Ajustes, logo con nombre en la pantalla inicial, texto de la barra lateral 2 pt más abajo.
 - 1.4.1: Limpieza afinada (sin cachés de macOS ni librerías, carpetas de fabricante como Compartido, bloques por tipo con icono de la app) y logo de yuskilabs al final del LÉEME (`assets/yuskilabs-claro.svg` / `-oscuro.svg`).
+- 1.5: ajuste «Forzar el cierre» (apagado por defecto; 5 s y fuerza), conexiones con extensiones de navegador (también en Huérfanos), archivos ocultos de la carpeta de usuario, Daemon Containers y nuevas ubicaciones tras comparar con Pearcleaner: Audio CLAP/MAS, Automator, CoreImage, Dictionaries, Mail/Bundles, Safari/Extensions, FileProvider, /Users/Shared/Library, /Library/Filesystems, SecurityAgentPlugins, DirectoryServices, Image Capture, plugins de Avid/Digidesign/Final Cut, /Library/Receipts, /private/var/log, /private/tmp, /etc/paths.d, manpaths.d, newsyslog.d y /usr/local/{etc,share,var,opt}.
 - 1.4.3: Limpieza ya no cierra apps: las abiertas salen marcadas con «Está abierta» y una explicación al pie (se limpian igual). Quitado «Cerrar y limpiar». Al desinstalar/restablecer, la app principal ya no se fuerza a cerrar (puede tener cambios sin guardar): si no se cierra en 15 s, no se toca nada suyo y se avisa; los procesos auxiliares sí se fuerzan.
 - 1.4.2: botón «Cerrar y limpiar» en Limpieza para apps abiertas (cierra la app, mueve ese elemento a la Papelera y la vuelve a abrir). El desinstalador y Restablecer ya cerraban la app antes desde la 1.0/1.1.
 
 ## Pendiente de comprobar en el Mac
+
+- 1.5: que los archivos ocultos y las nuevas ubicaciones no den falsos positivos; conexiones de navegador; forzar cierre.
 
 - 1.4.3: limpieza con apps abiertas; desinstalar una app abierta con cambios sin guardar.
 - 1.4: pestaña Limpieza (probada: encontró lo esperado, pero se colaban cachés de Apple → corregido en 1.4.1), brew uninstall --cask, botones de permisos a Ajustes, pantalla inicial.
@@ -85,6 +90,8 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - Librería de root, restaurar desde el historial y quitar del Dock.
 
 ## Ideas pendientes
+
+- No se tocan a propósito: extensiones instaladas desde la tienda del navegador (se quitan en el navegador), Documentos/Escritorio, ~/Library/CloudStorage (archivos del usuario), llavero.
 
 - Descartadas de momento (20/12): vigilar la Papelera, exportar informe (como mucho «Copiar lista»), comando de terminal `sinrastro` (solo si lo pide para BetterTouchTool/Atajos).
 

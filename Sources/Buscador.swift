@@ -24,7 +24,8 @@ enum Buscador {
         let extensiones = ["Internet Plug-Ins", "QuickLook", "Spotlight", "PreferencePanes", "Services",
                            "Screen Savers", "Audio/Plug-Ins/Components", "Audio/Plug-Ins/HAL", "Audio/Plug-Ins/VST",
                            "Audio/Plug-Ins/VST3", "Address Book Plug-Ins", "Contextual Menu Items", "ColorPickers",
-                           "Input Methods", "Widgets"]
+                           "Input Methods", "Widgets", "Audio/Plug-Ins/CLAP", "Audio/Plug-Ins/MAS", "Automator",
+                           "CoreImage", "Dictionaries", "Mail/Bundles", "Safari/Extensions", "Workflows/Applications"]
         // Usuario
         let L = home + "/Library/"
         add(L + "Application Support", .soporte, dentro: true)
@@ -48,6 +49,8 @@ enum Buscador {
         add(L + "Caches/com.apple.helpd/Generated", .caches)
         add(L + "Scripts/Applications", .soporte)
         add(L + "Audio/Presets", .soporte)
+        add(L + "Application Support/FileProvider", .soporte)
+        add(L + "Application Support/Caches", .caches)
         for e in extensiones { add(L + e, .extensiones) }
         // Sistema
         add("/Library/Application Support", .soporte, dentro: true)
@@ -63,6 +66,26 @@ enum Buscador {
         add("/Library/Audio/MIDI Drivers", .extensiones)
         add("/Library/Printers", .extensiones)
         add("/Users/Shared", .soporte)
+        add("/Users/Shared/Library/Application Support", .soporte)
+        // Complementos del sistema menos conocidos
+        add("/Library/Filesystems", .extensiones)                       // macFUSE y similares
+        add("/Library/Security/SecurityAgentPlugins", .extensiones)     // plugins de inicio de sesión (VPN, gestión)
+        add("/Library/DirectoryServices/PlugIns", .extensiones)
+        add("/Library/Image Capture/Devices", .extensiones)
+        add("/Library/Application Support/Avid/Audio/Plug-Ins", .extensiones)
+        add("/Library/Application Support/Digidesign/Plug-Ins", .extensiones)
+        add("/Library/Application Support/Final Cut Pro System Support/Plug-ins", .extensiones)
+        add("/Library/Receipts", .paquete)                              // recibos antiguos de instaladores
+        // Ocultas del sistema (Unix)
+        add("/private/var/log", .registros, dentro: true)
+        add("/private/tmp", .caches)
+        add("/private/etc/paths.d", .comandos)                          // carpetas que la app añade al PATH
+        add("/private/etc/manpaths.d", .comandos)
+        add("/private/etc/newsyslog.d", .registros)
+        add("/usr/local/etc", .soporte)
+        add("/usr/local/share", .soporte)
+        add("/usr/local/var", .soporte)
+        add("/usr/local/opt", .soporte)
         for e in extensiones { add("/Library/" + e, .extensiones) }
         // Cachés y temporales del usuario en /private/var/folders
         for c in [Int32(_CS_DARWIN_USER_CACHE_DIR), Int32(_CS_DARWIN_USER_TEMP_DIR)] {
@@ -133,6 +156,9 @@ enum Buscador {
         for r in comandos(app) { add(r) }
         for r in icloud(h) { add(r) }
         for r in permisos(h) { add(r) }
+        for r in OtrosSitios.restosNavegador(app, h, oh) { add(r) }
+        for r in OtrosSitios.ocultos(h, oh) { add(r) }
+        for r in OtrosSitios.contenedoresServicio(h) { add(r) }
         if let r = Homebrew.restoCask(app) { add(r) }
         let ajustes = Ajustes.shared
         if ajustes.usarHomebrew { for r in Homebrew.restos(app, oh) { add(r) } }

@@ -11,6 +11,7 @@ final class Ajustes: ObservableObject {
     @Published var menuFinder = true { didSet { guardar(menuFinder, "menuFinder"); if !cargando { aplicarMenuFinder() } } }
     @Published var estadoMenuFinder = ""
     @Published var quitarDelDock = true { didSet { guardar(quitarDelDock, "quitarDelDock") } }
+    @Published var forzarCierre = false { didSet { guardar(forzarCierre, "forzarCierre") } }
     @Published var usarHomebrew = true { didSet { guardar(usarHomebrew, "usarHomebrew"); if usarHomebrew && !cargando { Homebrew.cargar() } } }
     @Published var buscarEnRoot = false { didSet { guardar(buscarEnRoot, "buscarEnRoot"); if !cargando { Root.reiniciar() } } }
     @Published var mostrarSistema = true { didSet { guardar(mostrarSistema, "mostrarSistema") } }
@@ -24,6 +25,7 @@ final class Ajustes: ObservableObject {
         func leer(_ k: String, _ def: Bool) -> Bool { d.object(forKey: k) == nil ? def : d.bool(forKey: k) }
         menuFinder = leer("menuFinder", true)
         quitarDelDock = leer("quitarDelDock", true)
+        forzarCierre = leer("forzarCierre", false)
         usarHomebrew = leer("usarHomebrew", true)
         buscarEnRoot = leer("buscarEnRoot", false)
         mostrarSistema = leer("mostrarSistema", true)

@@ -38,6 +38,13 @@ struct AjustesView: View {
 
             Section("Al desinstalar") {
                 Toggle("Quitar la app del Dock si estaba anclada", isOn: $ajustes.quitarDelDock)
+                Toggle(isOn: $ajustes.forzarCierre) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Forzar el cierre si la app no se cierra")
+                        Text("Si está apagado y la app pide guardar cambios, SinRastro espera 15 s y, si sigue abierta, no toca nada suyo. Si está encendido, la cierra a la fuerza a los 5 s y se pierde lo que no hayas guardado.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
             }
 
             Section("Búsqueda de restos") {

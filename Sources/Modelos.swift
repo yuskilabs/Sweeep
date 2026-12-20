@@ -19,12 +19,12 @@ enum Confianza: Int, Comparable {
 // MARK: - Tipo de resto (para agrupar en la lista)
 
 enum Categoria: Int, CaseIterable, Comparable {
-    case app, arranque, sistema, comandos, contenedores, soporte, preferencias, permisos, icloud, caches, estado, web, registros, extensiones, paquete, homebrew, instaladores, otros
+    case app, arranque, sistema, comandos, contenedores, soporte, preferencias, permisos, icloud, caches, estado, web, navegadores, ocultos, registros, extensiones, paquete, homebrew, instaladores, otros
 
     /// Lo que se borra al restablecer (datos y ajustes, no la app ni lo que instaló).
     var esDato: Bool {
         switch self {
-        case .contenedores, .soporte, .preferencias, .permisos, .icloud, .caches, .estado, .web, .registros: return true
+        case .contenedores, .soporte, .preferencias, .permisos, .icloud, .caches, .estado, .web, .ocultos, .registros: return true
         default: return false
         }
     }
@@ -49,6 +49,8 @@ enum Categoria: Int, CaseIterable, Comparable {
         case .extensiones: return "Extensiones y complementos"
         case .paquete: return "Instalado por un paquete (.pkg)"
         case .homebrew: return "Homebrew"
+        case .navegadores: return "Conexiones con extensiones de navegador"
+        case .ocultos: return "Archivos ocultos en tu carpeta"
         case .instaladores: return "Instaladores en Descargas"
         case .otros: return "Otros"
         }
@@ -72,6 +74,8 @@ enum Categoria: Int, CaseIterable, Comparable {
         case .extensiones: return "puzzlepiece.extension"
         case .paquete: return "shippingbox.circle"
         case .homebrew: return "mug"
+        case .navegadores: return "puzzlepiece"
+        case .ocultos: return "eye.slash"
         case .instaladores: return "arrow.down.circle"
         case .otros: return "questionmark.folder"
         }
