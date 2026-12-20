@@ -19,7 +19,7 @@ enum Confianza: Int, Comparable {
 // MARK: - Tipo de resto (para agrupar en la lista)
 
 enum Categoria: Int, CaseIterable, Comparable {
-    case app, arranque, sistema, comandos, contenedores, soporte, preferencias, permisos, icloud, caches, estado, web, navegadores, ocultos, registros, extensiones, paquete, homebrew, instaladores, otros
+    case app, arranque, sistema, comandos, contenedores, soporte, preferencias, permisos, icloud, caches, estado, web, navegadores, ocultos, llavero, registros, extensiones, paquete, homebrew, instaladores, copias, otros
 
     /// Lo que se borra al restablecer (datos y ajustes, no la app ni lo que instaló).
     var esDato: Bool {
@@ -51,6 +51,8 @@ enum Categoria: Int, CaseIterable, Comparable {
         case .homebrew: return "Homebrew"
         case .navegadores: return "Conexiones con extensiones de navegador"
         case .ocultos: return "Archivos ocultos en tu carpeta"
+        case .llavero: return "Llavero (contraseñas y sesiones)"
+        case .copias: return "Copias del iPhone y el iPad"
         case .instaladores: return "Instaladores en Descargas"
         case .otros: return "Otros"
         }
@@ -76,6 +78,8 @@ enum Categoria: Int, CaseIterable, Comparable {
         case .homebrew: return "mug"
         case .navegadores: return "puzzlepiece"
         case .ocultos: return "eye.slash"
+        case .llavero: return "key"
+        case .copias: return "iphone"
         case .instaladores: return "arrow.down.circle"
         case .otros: return "questionmark.folder"
         }
@@ -113,9 +117,11 @@ struct Resto: Identifiable, Hashable {
     var icono: String?           // ruta de una app cuyo icono se muestra en la fila (Limpieza)
     var etiqueta: String?        // texto de la insignia en lugar del nivel de confianza
     var abierta = false          // Limpieza: la app está abierta (se limpia igual, sin cerrarla)
+    var sinMarcar = false        // se enseña sin marcar, sin aviso (llavero, copias del iPhone)
+    var llavero: [String]?       // [servicio, cuenta] de una contraseña genérica del llavero
 
-    var marcadoPorDefecto: Bool { !compartido && aviso == nil && !soloInfo }
-    var esArchivo: Bool { recibo == nil && tcc.isEmpty && !soloInfo && itemInicio == nil && cask == nil }
+    var marcadoPorDefecto: Bool { !compartido && aviso == nil && !soloInfo && !sinMarcar }
+    var esArchivo: Bool { recibo == nil && tcc.isEmpty && !soloInfo && itemInicio == nil && cask == nil && llavero == nil }
 }
 
 // MARK: - Una app instalada

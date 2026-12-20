@@ -42,6 +42,11 @@ enum Borrador {
         var casks: [Resto] = []
         for r in restos {
             if r.cask != nil { casks.append(r); continue }   // al final, cuando la app ya está en la Papelera
+            if r.llavero != nil {
+                if Llavero.borrar(r) { res.movidos.append(r) }
+                else { res.fallos.append((r, "El llavero no dejó borrarla (quizá pidió permiso y se canceló)")) }
+                continue
+            }
             if !r.tcc.isEmpty {
                 // Permisos de privacidad: los del usuario con tccutil; los del sistema, además, como administrador.
                 var ok = true

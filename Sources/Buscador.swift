@@ -159,6 +159,7 @@ enum Buscador {
         for r in OtrosSitios.restosNavegador(app, h, oh) { add(r) }
         for r in OtrosSitios.ocultos(h, oh) { add(r) }
         for r in OtrosSitios.contenedoresServicio(h) { add(r) }
+        for r in Llavero.restos(h) { add(r) }
         if let r = Homebrew.restoCask(app) { add(r) }
         let ajustes = Ajustes.shared
         if ajustes.usarHomebrew { for r in Homebrew.restos(app, oh) { add(r) } }

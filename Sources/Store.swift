@@ -266,6 +266,21 @@ final class Store: ObservableObject {
         }
     }
 
+    @Published var reconstruyendo = false
+
+    func reconstruirAbrirCon() {
+        reconstruyendo = true
+        cola.async {
+            let ok = AbrirCon.reconstruir()
+            DispatchQueue.main.async {
+                self.reconstruyendo = false
+                self.mensaje = Mensaje(titulo: ok ? "Hecho" : "No se pudo",
+                                       texto: ok ? "Se ha reconstruido la lista de «Abrir con». El Finder se ha reiniciado; si aún ves apps borradas, reinicia el Mac."
+                                                 : "macOS no dejó reconstruir la lista de «Abrir con». Mira ~/Library/Logs/SinRastro.log.")
+            }
+        }
+    }
+
     // MARK: - Borrado
 
     func seleccionados(_ m: Modo) -> [Resto] {

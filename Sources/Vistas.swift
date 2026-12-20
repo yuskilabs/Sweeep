@@ -756,6 +756,11 @@ struct VistaLimpieza: View {
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
+                Button { store.reconstruirAbrirCon() } label: {
+                    Label("Arreglar «Abrir con»", systemImage: "arrow.triangle.2.circlepath")
+                }
+                .help("Quita de «Abrir con» las apps borradas y las repetidas. No borra nada; reinicia el Finder.")
+                .disabled(store.reconstruyendo)
                 Button { store.buscarLimpieza() } label: {
                     Label(store.limpiezaBuscada ? "Volver a buscar" : "Buscar", systemImage: "magnifyingglass")
                 }

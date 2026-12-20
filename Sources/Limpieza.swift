@@ -12,13 +12,15 @@ enum Limpieza {
     static let grupoCaches = "Cachés"
     static let grupoRegistros = "Registros"
     static let grupoInformes = "Informes de fallos"
-    static let grupos = [grupoInstaladores, grupoCaches, grupoRegistros, grupoInformes]
+    static let grupoCopias = "Copias del iPhone y el iPad"
+    static let grupos = [grupoInstaladores, grupoCopias, grupoCaches, grupoRegistros, grupoInformes]
 
     static func iconoGrupo(_ g: String) -> String {
         switch g {
         case grupoInstaladores: return "arrow.down.circle"
         case grupoCaches: return "clock.arrow.circlepath"
         case grupoRegistros: return "doc.text"
+        case grupoCopias: return "iphone"
         default: return "exclamationmark.triangle"
         }
     }
@@ -137,6 +139,23 @@ enum Limpieza {
             res.append(r)
         }
 
+        // Adjuntos que Mail guardó al abrirlos
+        let mail = URL(fileURLWithPath: home + "/Library/Containers/com.apple.mail/Data/Library/Mail Downloads")
+        if fm.fileExists(atPath: mail.path), !Ajustes.shared.estaExcluido(mail.path) {
+            let t = Buscador.tamano(mail)
+            if t >= minimo {
+                var r = Resto(url: mail, categoria: .caches, confianza: .seguro,
+                              motivo: "Copias de adjuntos que ya abriste: siguen en el correo")
+                r.titulo = "Mail: adjuntos ya abiertos"
+                r.detalle = Formato.ruta(mail)
+                r.tamano = t
+                r.dueno = grupoCaches
+                r.icono = "/System/Applications/Mail.app"
+                r.abierta = !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.mail").isEmpty
+                res.append(r)
+            }
+        }
+        res += CopiasIOS.restos()
         res += instaladores(instaladas)
         return res
     }

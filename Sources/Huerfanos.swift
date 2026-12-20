@@ -174,6 +174,8 @@ enum Huerfanos {
                 res.append(r)
             }
         }
+        // «Permitir en segundo plano» de apps que ya no existen (solo aviso; necesita contraseña)
+        if ajustes.buscarEnRoot { res += SegundoPlano.huerfanos() }
         return Buscador.terminar(res)
     }
 
