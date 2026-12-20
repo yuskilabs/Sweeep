@@ -111,8 +111,10 @@ for nombre, v in VARIANTES.items():
     surf.write_to_png(os.path.join(ROOT, 'Resources', f'Menu{nombre.capitalize()}.png'))
 
 # ---------- Logo + nombre ----------
-FUENTE = 'Nunito SR Black'      # redondeada y muy negrita (assets/fonts, instancia de Nunito 900)
-FUENTE_LEMA = 'Nunito SR ExtraBold'
+# Baloo 2 (assets/fonts, instancias estáticas): «Sin» en 500 y «Rastro» en 800
+FUENTE_SIN = 'Baloo SR Medium'
+FUENTE_RASTRO = 'Baloo SR ExtraBold'
+FUENTE_LEMA = 'Baloo SR Medium'
 _fd = os.path.join(HERE, 'fonts'); _dst = os.path.expanduser('~/.local/share/fonts')
 if os.path.isdir(_fd):
     os.makedirs(_dst, exist_ok=True)
@@ -122,13 +124,15 @@ if os.path.isdir(_fd):
 def lockup(c, x, y, alto, v):
     """Dibuja logo + «SinRastro» con la marca de alto `alto`. Devuelve el ancho total."""
     marca(c, x, y, alto, v['trazo'], v['acento'], v['secundario'])
-    tam = alto*0.46
-    c.select_font_face(FUENTE, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+    tam = alto*0.50
+    c.select_font_face(FUENTE_SIN, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
     c.set_font_size(tam)
     tx = x + alto*0.80          # pegado a los cuadraditos que se deshacen
-    ty = y + alto*0.5 + tam*0.35
+    ty = y + alto*0.5 + tam*0.30
     c.move_to(tx, ty); c.set_source_rgba(*v['texto']); c.show_text('Sin')
     w1 = c.text_extents('Sin')[4]
+    c.select_font_face(FUENTE_RASTRO, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+    c.set_font_size(tam)
     c.move_to(tx + w1, ty); c.set_source_rgba(*v['acento']); c.show_text('Rastro')
     w2 = c.text_extents('Rastro')[4]
     return (tx + w1 + w2) - x
@@ -139,28 +143,25 @@ for nombre, v in VARIANTES.items():
     p = os.path.join(HERE, f'sinrastro-{nombre}.png'); surf.write_to_png(p)
     img = Image.open(p); img.crop(img.getbbox()).save(p)
 
-# ---------- Banner de GitHub ----------
-W, H = 1280, 640
+# ---------- Banner de GitHub (apaisado, 1280×400) ----------
+W, H = 1280, 400
 surf, c = superficie(W, H)
 g = cairo.LinearGradient(0, 0, W, H)
 g.add_color_stop_rgba(0, *hx('#2B2F3A')); g.add_color_stop_rgba(1, *hx('#121419'))
 c.rectangle(0, 0, W, H); c.set_source(g); c.fill()
 # halo turquesa suave
-rg = cairo.RadialGradient(W*0.72, H*0.42, 20, W*0.72, H*0.42, 520)
+rg = cairo.RadialGradient(W*0.66, H*0.40, 20, W*0.66, H*0.40, 460)
 rg.add_color_stop_rgba(0, *hx('#38D1B8', 0.16)); rg.add_color_stop_rgba(1, *hx('#38D1B8', 0))
 c.rectangle(0, 0, W, H); c.set_source(rg); c.fill()
 # medir el conjunto para centrarlo
 tmp, tc = superficie(10, 10)
-ancho = lockup(tc, 0, 0, 230, VARIANTES['oscuro'])
-lockup(c, (W - ancho)/2, 150, 230, VARIANTES['oscuro'])
+ALTO = 230
+ancho = lockup(tc, 0, 0, ALTO, VARIANTES['oscuro'])
+lockup(c, (W - ancho)/2, 150 - ALTO/2, ALTO, VARIANTES['oscuro'])
 c.select_font_face(FUENTE_LEMA, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
 c.set_font_size(34)
 lema = 'Desinstala apps de macOS sin dejar ni un resto'
 e = c.text_extents(lema)
-c.move_to((W - e[4])/2, 468); c.set_source_rgba(*hx('#F2F3F5', 0.78)); c.show_text(lema)
-c.set_font_size(22)
-pie = 'yuskilabs'
-e = c.text_extents(pie)
-c.move_to((W - e[4])/2, 560); c.set_source_rgba(*hx('#38D1B8', 0.9)); c.show_text(pie)
+c.move_to((W - e[4])/2, 318); c.set_source_rgba(*hx('#F2F3F5', 0.78)); c.show_text(lema)
 surf.write_to_png(os.path.join(HERE, 'banner.png'))
 print('ok')

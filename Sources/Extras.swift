@@ -2,11 +2,25 @@ import Foundation
 import AppKit
 import CoreServices
 import Darwin
+import Security
 
-// MARK: - Ejecutar como administrador (una sola petición de contraseña)
+// MARK: - Ejecutar como administrador (una sola petición de contraseña por sesión)
 
+/// La primera vez que hace falta, pide permiso con el diálogo de autorización de macOS (que admite Touch ID
+/// cuando el sistema lo ofrece) y deja abierto un intérprete de root conectado solo a SinRastro por una tubería.
+/// Mientras la app siga abierta, el resto de operaciones de administrador ya no vuelven a pedir nada.
+/// Al cerrar SinRastro la tubería se cierra y ese intérprete termina. Si algo falla, se usa AppleScript como antes.
 enum Admin {
     static func q(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+
+    private static let lock = NSLock()
+    private static var auth: AuthorizationRef?
+    private static var tuberia: UnsafeMutablePointer<FILE>?
+    private static let marcaFin = "__SINRASTRO_FIN__:"
+
+    private typealias AEWP = @convention(c) (AuthorizationRef, UnsafePointer<CChar>, AuthorizationFlags,
+                                             UnsafePointer<UnsafeMutablePointer<CChar>?>,
+                                             UnsafeMutablePointer<UnsafeMutablePointer<FILE>?>?) -> OSStatus
 
     /// Ejecuta un script bash con privilegios. Devuelve la salida, o el código de error (-128 = cancelado).
     /// Se llama fuera del hilo principal.
@@ -21,8 +35,143 @@ enum Admin {
             return (nil, -1)
         }
         defer { try? FileManager.default.removeItem(at: archivo) }
+
+        lock.lock(); defer { lock.unlock() }
+        switch porSesion(archivo.path) {
+        case .ok(let salida): return (salida, nil)
+        case .fallo(let codigo): return (nil, codigo)
+        case .cancelado: return (nil, -128)
+        case .noDisponible: return porAppleScript(archivo.path, motivo: motivo)
+        }
+    }
+
+    private enum Resultado { case ok(String), fallo(Int), cancelado, noDisponible }
+
+    /// Usa (o abre) el intérprete de root de la sesión.
+    private static func porSesion(_ ruta: String) -> Resultado {
+        for intento in 0..<2 {
+            if tuberia == nil {
+                switch abrirSesion() {
+                case .cancelado: return .cancelado
+                case .ok: break
+                default: return .noDisponible
+                }
+            }
+            guard let f = tuberia else { return .noDisponible }
+            let fd = fileno(f)
+            let orden = "/bin/bash \(q(ruta)) 2>&1 </dev/null; c=$?; printf '\\n\(marcaFin)%d\\n' \"$c\"\n"
+            if !escribir(fd, orden) { cerrarSesion(); continue }
+            // Leer hasta la línea con la marca de fin
+            var datos = Data()
+            var lineas: [String] = []
+            var terminado = false
+            var salidaCodigo: Int32 = 0
+            var trozo = [UInt8](repeating: 0, count: 65536)
+            lectura: while true {
+                let n = read(fd, &trozo, trozo.count)
+                if n < 0 && errno == EINTR { continue }
+                if n <= 0 { break }
+                datos.append(contentsOf: trozo[0..<n])
+                while let i = datos.firstIndex(of: 10) {
+                    let linea = String(decoding: datos[datos.startIndex..<i], as: UTF8.self)
+                    datos.removeSubrange(datos.startIndex...i)
+                    if linea.hasPrefix(marcaFin) {
+                        salidaCodigo = Int32(linea.dropFirst(marcaFin.count)) ?? 0
+                        terminado = true; break lectura
+                    }
+                    lineas.append(linea)
+                }
+            }
+            if !terminado {
+                Log.write("administrador: la sesión de root se cerró (intento \(intento + 1))")
+                cerrarSesion(); continue
+            }
+            if lineas.last == "" { lineas.removeLast() }   // el salto de línea que se añade antes de la marca
+            if salidaCodigo != 0 {
+                // Igual que «do shell script»: un código distinto de 0 se trata como error
+                Log.write("administrador: el script terminó con código \(salidaCodigo)")
+                return .fallo(Int(salidaCodigo))
+            }
+            return .ok(lineas.joined(separator: "\n"))
+        }
+        return .noDisponible
+    }
+
+    private static func abrirSesion() -> Resultado {
+        guard let sec = dlopen("/System/Library/Frameworks/Security.framework/Security", RTLD_NOW),
+              let sym = dlsym(sec, "AuthorizationExecuteWithPrivileges") else {
+            Log.write("administrador: AuthorizationExecuteWithPrivileges no disponible")
+            return .noDisponible
+        }
+        let aewp = unsafeBitCast(sym, to: AEWP.self)
+        if auth == nil {
+            let motivo = "SinRastro necesita permiso de administrador para trabajar con archivos del sistema. Solo te lo pedirá una vez mientras la app esté abierta."
+            var ref: AuthorizationRef?
+            let estado: OSStatus = kAuthorizationRightExecute.withCString { nombre in
+                motivo.withCString { texto in
+                    var derecho = AuthorizationItem(name: nombre, valueLength: 0, value: nil, flags: 0)
+                    var aviso = AuthorizationItem(name: "prompt", valueLength: Int(strlen(texto)),
+                                                  value: UnsafeMutableRawPointer(mutating: texto), flags: 0)
+                    return withUnsafeMutablePointer(to: &derecho) { pd in
+                        withUnsafeMutablePointer(to: &aviso) { pa in
+                            var derechos = AuthorizationRights(count: 1, items: pd)
+                            var entorno = AuthorizationEnvironment(count: 1, items: pa)
+                            let flags: AuthorizationFlags = [.interactionAllowed, .extendRights, .preAuthorize]
+                            return AuthorizationCreate(&derechos, &entorno, flags, &ref)
+                        }
+                    }
+                }
+            }
+            if estado == errAuthorizationCanceled { return .cancelado }
+            guard estado == errAuthorizationSuccess, let ref else {
+                Log.write("administrador: AuthorizationCreate falló (\(estado))")
+                return estado == errAuthorizationDenied ? .cancelado : .noDisponible
+            }
+            auth = ref
+        }
+        guard let auth else { return .noDisponible }
+        var f: UnsafeMutablePointer<FILE>?
+        // La herramienta arranca con uid efectivo 0 pero uid real del usuario, y bash descartaría el privilegio.
+        // zsh -p lo conserva; «UID=0» fija también el uid real y luego se sustituye por bash, ya como root completo.
+        let textos = ["-p", "-c", "UID=0 && exec /bin/bash"]
+        var args: [UnsafeMutablePointer<CChar>?] = textos.map { strdup($0) }
+        args.append(nil)
+        defer { args.forEach { free($0) } }
+        let estado = args.withUnsafeBufferPointer { aewp(auth, "/bin/zsh", [], $0.baseAddress!, &f) }
+        if estado == errAuthorizationCanceled { return .cancelado }
+        guard estado == errAuthorizationSuccess, let f else {
+            Log.write("administrador: no se pudo abrir la sesión de root (\(estado))")
+            return .noDisponible
+        }
+        var uno: Int32 = 1
+        setsockopt(fileno(f), SOL_SOCKET, SO_NOSIGPIPE, &uno, socklen_t(MemoryLayout<Int32>.size))
+        signal(SIGPIPE, SIG_IGN)
+        tuberia = f
+        Log.write("administrador: sesión de root abierta")
+        return .ok("")
+    }
+
+    private static func escribir(_ fd: Int32, _ texto: String) -> Bool {
+        var bytes = Array(texto.utf8)
+        var hecho = 0
+        while hecho < bytes.count {
+            let n = bytes.withUnsafeMutableBytes { write(fd, $0.baseAddress! + hecho, bytes.count - hecho) }
+            if n < 0 && errno == EINTR { continue }
+            if n <= 0 { return false }
+            hecho += n
+        }
+        return true
+    }
+
+    private static func cerrarSesion() {
+        if let f = tuberia { fclose(f) }
+        tuberia = nil
+    }
+
+    /// Método anterior: AppleScript con contraseña (pide la contraseña cada vez).
+    private static func porAppleScript(_ ruta: String, motivo: String) -> (salida: String?, error: Int?) {
         let fuente = """
-        do shell script "/bin/bash " & quoted form of "\(archivo.path)" with prompt "\(motivo)" with administrator privileges without altering line endings
+        do shell script "/bin/bash " & quoted form of "\(ruta)" with prompt "\(motivo)" with administrator privileges without altering line endings
         """
         var salida: String?
         var codigo: Int?

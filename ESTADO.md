@@ -1,6 +1,6 @@
 # SinRastro: estado del proyecto
 
-Última actualización: 20/12/2026 · versión: **1.2.1**
+Última actualización: 20/12/2026 · versión: **1.3**
 
 ## Qué es
 
@@ -36,19 +36,19 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - `Sources/Borrador.swift`: mover a la Papelera, tccutil, pkgutil --forget, quitar del Dock y devolver a su sitio.
 - `Sources/Vistas.swift`: interfaz.
 - `FinderExt/`: extensión Finder Sync (menú contextual).
-- `assets/draw_icon.py`: genera icono, logos, logo con nombre y banner (Python + cairo). Fuente de la marca: Nunito Black redondeada (`assets/fonts`, instancia estática de Nunito 900, licencia OFL); en la app se usa SF Rounded `.black`.
+- `assets/draw_icon.py`: genera icono, logos, logo con nombre y banner (Python + cairo). Fuente de la marca: Baloo 2, «Sin» en 500 y «Rastro» en 800 (`assets/fonts/BalooSR-*.ttf`, instancias estáticas, licencia OFL). Van dentro de la app y se registran al arrancar (`Marca.fuentes`); si fallan, se usa SF Rounded.
 
 ## Decisiones y preferencias del usuario
 
 - Los restos dudosos van **marcados** por defecto. Solo se desmarca lo compartido con otra app instalada, lo de iCloud y lo informativo.
 - Nada de `@State` ni macros (`@Observable`, `#Preview`): en el Mac del usuario falló el plugin de macros con BrilloSolar. Todo el estado va en ObservableObject.
-- Lo del sistema se mueve a `~/.Trash` con un único `do shell script … with administrator privileges`.
+- Administrador: `Admin.ejecutar` pide permiso una sola vez por sesión con Authorization Services (diálogo del sistema, admite Touch ID si macOS lo ofrece) y deja un bash de root abierto por una tubería solo con SinRastro (`AuthorizationExecuteWithPrivileges` por dlsym, arrancado con `zsh -p -c 'UID=0 && exec /bin/bash'`). Si no está disponible, vuelve a `do shell script … with administrator privileges`. Pedirlo «una vez para siempre» exigiría un helper privilegiado (necesita Developer ID de Apple) o guardar la contraseña: descartado de momento.
 - Huérfanos: solo identificadores con forma de Bundle ID (o contenedores «TEAMID.…» de desarrolladores sin apps instaladas) cuyo fabricante no tiene ninguna app ni paquete instalado. Agentes de launchd solo si su programa ya no existe. Protegidos: Apple, Atajos (`is.workflow.*`), Java y cachés de librerías internas (Branch, PLCrashReporter, Crashlytics…).
-- La marca va en la barra lateral, no en la barra de título (macOS 26 la mete en una píldora). Texto «Sin» + «Rastro» en turquesa, redondeada y muy negrita (el usuario pidió algo tipo Helvetica Rounded en 1.2.1). Logo sin recuadro, recortado a su dibujo para que vaya pegado al texto, en versión clara u oscura según el modo.
+- La marca va en la barra lateral, no en la barra de título (macOS 26 la mete en una píldora). Texto «Sin» + «Rastro» en turquesa con Baloo 2: «Sin» media y «Rastro» extranegrita (elegida por el usuario en una lámina de 8 fuentes; la negrita total de la 1.2.1 le pareció excesiva). Logo sin recuadro, recortado a su dibujo para que vaya pegado al texto, en versión clara u oscura según el modo.
 - Color de la marca: turquesa `#38D1B8` (en fondo claro `#1FA894`), fondo grafito `#2B2F3A`→`#16181E`.
 - Menú del Finder: una sola entrada «SinRastro» con el logo y submenú Desinstalar / Restablecer (extensión Finder Sync; se activa o desactiva en Ajustes con `pluginkit`). El icono del menú es el de la app (con recuadro) a 18 pt, en versión clara u oscura según el modo, con una marca simplificada para tamaños pequeños (`Resources/MenuClaro.png` / `MenuOscuro.png`).
 
-## Funciones actuales (1.2.1)
+## Funciones actuales (1.3)
 
 - Desinstalar y Restablecer (borra datos y ajustes; deja la app), para una o varias apps.
 - Búsqueda en la Librería del usuario y del sistema, `/private/var/folders`, `/Users/Shared`, recibos .pkg, enlaces de terminal, iCloud Drive (sin marcar), permisos TCC, fichas de Homebrew, extensiones del sistema/red y VPN (informativas) y Librería de root (opcional, con contraseña).
@@ -64,8 +64,11 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - 1.1: Restablecer, menú del Finder (Servicios), barra inferior y título rediseñados, nuevos rastros (TCC, terminal, iCloud, recientes, etc.).
 - 1.2: menú del Finder como extensión Finder Sync con logo y submenú, panel de Ajustes, Homebrew, Dock, huérfanos de permisos e ítems de inicio, root, extensiones del sistema/red/VPN, devolver a su sitio, orden por tamaño o uso, varias apps a la vez, exclusiones, nueva identidad (logos, banner) y entrega por el chat.
 - 1.2.1: marca con letra redondeada muy negrita, logo recortado y más grande junto al nombre, icono del menú del Finder más grande y nítido (icono de la app claro u oscuro según el modo).
+- 1.3: contraseña de administrador una sola vez por sesión (con Touch ID si macOS lo ofrece), marca con Baloo 2 (Sin 500 / Rastro 800) dentro de la app, banner apaisado 1280×400 sin «yuskilabs».
 
 ## Pendiente de comprobar en el Mac
+
+- 1.3: que la contraseña se pida una sola vez por sesión, si sale Touch ID, y que borrar/restaurar/Librería de root sigan funcionando con la sesión de root.
 
 - Que macOS acepte la extensión Finder Sync firmada con el certificado propio y que el menú aparezca (si no, revisar Ajustes › General › Elementos de inicio y extensiones › Finder).
 - Ítems de inicio huérfanos (pide permiso de Automatización para Eventos del Sistema).

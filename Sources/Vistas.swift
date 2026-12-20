@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import CoreText
 import UniformTypeIdentifiers
 
 extension Color {
@@ -27,14 +28,26 @@ struct Logo: View {
     }
 }
 
-/// «SinRastro» con el logo, como en la marca.
+/// «SinRastro» con el logo, como en la marca: Baloo 2, «Sin» en 500 y «Rastro» en 800.
 struct Marca: View {
+    /// Registra las fuentes de la marca que van dentro de la app (una sola vez).
+    static let fuentes: Bool = {
+        var ok = true
+        for n in ["BalooSR-Medium", "BalooSR-ExtraBold"] {
+            if let u = Bundle.main.url(forResource: n, withExtension: "ttf") {
+                ok = CTFontManagerRegisterFontsForURL(u as CFURL, .process, nil) && ok
+            } else { ok = false }
+        }
+        return ok
+    }()
+
     var body: some View {
-        HStack(alignment: .center, spacing: 3) {
+        let hay = Marca.fuentes
+        return HStack(alignment: .center, spacing: 3) {
             Logo(tamano: 32)
-            (Text("Sin") + Text("Rastro").foregroundColor(.turquesa))
-                .font(.system(size: 24, weight: .black, design: .rounded))
-                .kerning(-0.3)
+            (Text("Sin").font(hay ? .custom("BalooSR-Medium", size: 27) : .system(size: 24, weight: .medium, design: .rounded))
+             + Text("Rastro").foregroundColor(.turquesa)
+                .font(hay ? .custom("BalooSR-ExtraBold", size: 27) : .system(size: 24, weight: .heavy, design: .rounded)))
         }
     }
 }
