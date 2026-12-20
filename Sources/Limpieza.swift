@@ -9,79 +9,136 @@ enum Limpieza {
     static let minimo: Int64 = 512 * 1024          // por debajo de esto no merece la pena enseñarlo
 
     static let grupoInstaladores = "Instaladores en Descargas"
+    static let grupoCaches = "Cachés"
+    static let grupoRegistros = "Registros"
     static let grupoInformes = "Informes de fallos"
+    static let grupos = [grupoInstaladores, grupoCaches, grupoRegistros, grupoInformes]
+
+    static func iconoGrupo(_ g: String) -> String {
+        switch g {
+        case grupoInstaladores: return "arrow.down.circle"
+        case grupoCaches: return "clock.arrow.circlepath"
+        case grupoRegistros: return "doc.text"
+        default: return "exclamationmark.triangle"
+        }
+    }
+
+    /// Librerías que muchas apps llevan dentro: no son de ninguna app concreta.
+    static let librerias = ["cctclearcutlogger", "sentry", "sentrycrash", "crashlytics", "com.crashlytics", "io.sentry",
+                            "com.plausiblelabs", "io.branch", "io.fabric", "firebase", "com.firebase", "com.google.firebase"]
+
+    /// A quién pertenece una carpeta de caché o de registros.
+    enum Dueno {
+        case app(AppInfo, abierta: Bool)
+        case fabricante(String, [AppInfo])     // carpeta de un fabricante que comparten varias apps (p. ej. «Google»)
+    }
+
+    struct Indice {
+        var porID: [String: AppInfo] = [:]       // bundle ID (minúsculas) → app
+        var porNombre: [String: AppInfo] = [:]   // nombre normalizado → app
+        var porFabricante: [String: [AppInfo]] = [:]   // «google» → [Chrome, Gemini…]
+        var abiertas: Set<String> = []
+
+        init(_ apps: [AppInfo]) {
+            for a in apps where !a.bundleID.isEmpty {
+                porID[a.bundleID.lowercased()] = a
+                for i in a.idsInternos { porID[i.lowercased()] = a }
+                porNombre[Limpieza.normalizar(a.nombreVisible)] = a
+                porNombre[Limpieza.normalizar(a.nombre)] = a
+                var fabs = Set<String>()
+                let partes = a.bundleID.lowercased().split(separator: ".")
+                if partes.count >= 3 { fabs.insert(String(partes[1])) }
+                if let primera = a.nombreVisible.split(separator: " ").first, a.nombreVisible.contains(" ") {
+                    fabs.insert(Limpieza.normalizar(String(primera)))
+                }
+                for f in fabs where f.count >= 3 { porFabricante[f, default: []].append(a) }
+            }
+            abiertas = Set(NSWorkspace.shared.runningApplications.compactMap { $0.bundleIdentifier?.lowercased() })
+        }
+
+        func abierta(_ a: AppInfo) -> Bool {
+            ([a.bundleID] + a.idsInternos).contains { abiertas.contains($0.lowercased()) }
+        }
+
+        func dueno(_ nombre: String) -> Dueno? {
+            let l = nombre.lowercased()
+            let propio = (Bundle.main.bundleIdentifier ?? "com.yuskilabs.sinrastro").lowercased()
+            if l.hasPrefix("com.apple.") || l.hasPrefix(propio) || l == "sinrastro" { return nil }
+            if Limpieza.librerias.contains(where: { l == $0 || l.hasPrefix($0 + ".") }) { return nil }
+            if let a = porID[l] { return .app(a, abierta: abierta(a)) }
+            if let par = porID.first(where: { l.hasPrefix($0.key + ".") }) { return .app(par.value, abierta: abierta(par.value)) }
+            if let a = porNombre[Limpieza.normalizar(nombre)] { return .app(a, abierta: abierta(a)) }
+            // Carpeta o identificador de un fabricante con apps instaladas
+            let partes = l.split(separator: ".")
+            let fab = partes.count >= 2 ? String(partes[1]) : Limpieza.normalizar(nombre)
+            if let apps = porFabricante[fab], !apps.isEmpty {
+                let nombreFab = partes.count >= 2 ? fab.capitalized : nombre
+                return .fabricante(nombreFab, apps)
+            }
+            return nil      // de macOS o de una app que ya no está (eso lo ve la pestaña Huérfanos)
+        }
+    }
 
     /// Se llama fuera del hilo principal.
     static func buscar(instaladas: [AppInfo]) -> [Resto] {
-        var nombres: [String: String] = [:]           // bundle ID (minúsculas) → nombre visible
-        for a in instaladas where !a.bundleID.isEmpty {
-            nombres[a.bundleID.lowercased()] = a.nombreVisible
-            for i in a.idsInternos { nombres[i.lowercased()] = a.nombreVisible }
-        }
-        let abiertas = Set(NSWorkspace.shared.runningApplications.compactMap { $0.bundleIdentifier?.lowercased() })
-        let propio = (Bundle.main.bundleIdentifier ?? "com.yuskilabs.sinrastro").lowercased()
-
-        func dueno(_ id: String) -> (String, Bool) {
-            let l = id.lowercased()
-            if let n = nombres[l] { return (n, abiertas.contains(l)) }
-            if let par = nombres.first(where: { l.hasPrefix($0.key + ".") }) { return (par.value, abiertas.contains(par.key)) }
-            return (id, abiertas.contains(l))
-        }
-        func esDeApple(_ n: String) -> Bool {
-            let l = n.lowercased()
-            if l.hasPrefix("com.apple.") || l.hasPrefix(propio) { return true }
-            // Las carpetas de los servicios del sistema suelen ser una palabra en minúsculas sin puntos (akd, nsurlsessiond…)
-            return !n.contains(".") && n == l
-        }
-
+        let indice = Indice(instaladas)
         var res: [Resto] = []
-        func anadir(_ u: URL, _ cat: Categoria, id: String, motivo: String) {
-            let p = u.path
-            if Ajustes.shared.estaExcluido(p) { return }
+
+        func anadir(_ u: URL, _ cat: Categoria, id: String, grupo: String, motivo: String) {
+            if Ajustes.shared.estaExcluido(u.path) { return }
+            guard let d = indice.dueno(id) else { return }
             let t = Buscador.tamano(u)
             guard t >= minimo else { return }
-            let (nombre, abierta) = dueno(id)
             var r = Resto(url: u, categoria: cat, confianza: .seguro, motivo: motivo)
             r.tamano = t
-            r.dueno = nombre
-            if abierta { r.aviso = "La app está abierta: ciérrala antes de borrar su caché" }
+            r.dueno = grupo
+            r.detalle = Formato.ruta(u)
+            switch d {
+            case .app(let a, let abierta):
+                r.titulo = a.nombreVisible
+                r.icono = a.url.path
+                if abierta { r.aviso = "La app está abierta: ciérrala antes de borrar" }
+            case .fabricante(let f, let apps):
+                let nombres = apps.map(\.nombreVisible).sorted()
+                r.titulo = "\(f) (\(nombres.prefix(3).joined(separator: ", "))\(nombres.count > 3 ? "…" : ""))"
+                r.icono = apps.first?.url.path
+                r.compartido = true
+                r.motivo = motivo + " · la comparten varias apps del mismo fabricante"
+            }
             res.append(r)
         }
 
-        // Cachés de la Librería
         for u in contenido(home + "/Library/Caches") {
-            let n = u.lastPathComponent
-            if esDeApple(n) { continue }
-            anadir(u, .caches, id: n, motivo: "Caché: la app la vuelve a crear cuando la necesita")
+            anadir(u, .caches, id: u.lastPathComponent, grupo: grupoCaches, motivo: "Caché: la app la vuelve a crear cuando la necesita")
         }
-        // Cachés de las apps con sandbox (dentro de su contenedor)
         for c in contenido(home + "/Library/Containers") {
-            let id = c.lastPathComponent
-            if esDeApple(id) { continue }
             let cache = c.appendingPathComponent("Data/Library/Caches")
             guard fm.fileExists(atPath: cache.path) else { continue }
-            anadir(cache, .caches, id: id, motivo: "Caché de la app (en su contenedor)")
+            anadir(cache, .caches, id: c.lastPathComponent, grupo: grupoCaches, motivo: "Caché de la app (en su contenedor)")
         }
-        // Registros
         for u in contenido(home + "/Library/Logs") {
             let n = u.lastPathComponent
-            if n == "DiagnosticReports" || n == "SinRastro.log" || esDeApple(n) { continue }
-            anadir(u, .registros, id: n.replacingOccurrences(of: ".log", with: ""), motivo: "Registro de la app")
+            if n == "DiagnosticReports" || n == "SinRastro.log" { continue }
+            anadir(u, .registros, id: n.replacingOccurrences(of: ".log", with: ""), grupo: grupoRegistros, motivo: "Registro de la app")
         }
-        // Informes de fallos de apps de terceros
-        var informes: [Resto] = []
+        // Informes de fallos de apps instaladas (los de macOS se dejan)
         for u in contenido(home + "/Library/Logs/DiagnosticReports") {
             let n = u.lastPathComponent
             guard !n.hasPrefix("."), !Ajustes.shared.estaExcluido(u.path) else { continue }
+            // «Spotify-2026-12-01-101010.ips» → «Spotify»
+            let proceso = String(n.split(separator: "-").first ?? Substring(n)).replacingOccurrences(of: "_", with: " ")
+            guard let a = indice.porNombre[Limpieza.normalizar(proceso)] else { continue }
             var r = Resto(url: u, categoria: .registros, confianza: .seguro, motivo: "Informe de un fallo pasado")
             r.tamano = Buscador.tamano(u)
             r.dueno = grupoInformes
-            informes.append(r)
+            r.titulo = a.nombreVisible
+            r.icono = a.url.path
+            r.detalle = Formato.ruta(u)
+            res.append(r)
         }
-        if informes.reduce(Int64(0), { $0 + $1.tamano }) >= minimo { res += informes }
 
         res += instaladores(instaladas)
-        return res.sorted { $0.tamano > $1.tamano }
+        return res
     }
 
     // MARK: - Instaladores olvidados en Descargas
@@ -95,7 +152,7 @@ enum Limpieza {
     }
 
     static func instaladores(_ instaladas: [AppInfo]) -> [Resto] {
-        let apps = instaladas.map { (normalizar($0.nombreVisible), $0.nombreVisible) }
+        let apps = instaladas.map { (normalizar($0.nombreVisible), $0.nombreVisible, $0) }
             .filter { $0.0.count >= 3 }
             .sorted { $0.0.count > $1.0.count }   // el nombre más largo primero (evita «Code» antes que «Xcode»)
         var res: [Resto] = []
@@ -105,16 +162,20 @@ enum Limpieza {
             guard instalador || extensionesComprimidas.contains(ext) else { continue }
             if Ajustes.shared.estaExcluido(u.path) { continue }
             let base = normalizar(u.deletingPathExtension().lastPathComponent)
-            let app = apps.first { base.hasPrefix($0.0) }?.1
+            let app = apps.first { base.hasPrefix($0.0) }
             if app == nil && !instalador { continue }      // un .zip cualquiera no es asunto nuestro
-            var r = Resto(url: u, categoria: .instaladores, confianza: app != nil ? .seguro : .probable,
-                          motivo: app.map { "Instalador de «\($0)», que ya está instalada" } ?? "Instalador de una app")
+            var r = Resto(url: u, categoria: .instaladores, confianza: app != nil ? .seguro : .dudoso,
+                          motivo: app.map { "Instalador de «\($0.1)», que ya está instalada" } ?? "Instalador de una app")
             r.tamano = Buscador.tamano(u)
             r.dueno = grupoInstaladores
             if let f = (try? u.resourceValues(forKeys: [.creationDateKey]))?.creationDate {
                 r.detalle = "~/Downloads · descargado " + Formato.relativa.localizedString(for: f, relativeTo: Date())
             }
-            if app == nil { r.aviso = "No encuentro la app instalada: revisa si todavía lo necesitas" }
+            if let a = app?.2 { r.icono = a.url.path }
+            else {
+                r.aviso = "No encuentro la app instalada: revisa si todavía lo necesitas"
+                r.etiqueta = "Revisar"
+            }
             res.append(r)
         }
         return res

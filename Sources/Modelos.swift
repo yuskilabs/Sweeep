@@ -106,6 +106,8 @@ struct Resto: Identifiable, Hashable {
     var itemInicio: String?      // nombre de un ítem de inicio («Abrir al iniciar sesión»)
     var deRoot = false           // en /private/var/root: solo se ve y se borra con contraseña
     var cask: String?            // app instalada con Homebrew: se ejecuta brew uninstall --cask con este token
+    var icono: String?           // ruta de una app cuyo icono se muestra en la fila (Limpieza)
+    var etiqueta: String?        // texto de la insignia en lugar del nivel de confianza
 
     var marcadoPorDefecto: Bool { !compartido && aviso == nil && !soloInfo }
     var esArchivo: Bool { recibo == nil && tcc.isEmpty && !soloInfo && itemInicio == nil && cask == nil }

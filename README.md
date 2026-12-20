@@ -62,4 +62,9 @@ La app escribe un registro en `~/Library/Logs/SinRastro.log`.
 
 ---
 
-yuskilabs
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/yuskilabs-oscuro.svg">
+    <img src="assets/yuskilabs-claro.svg" alt="yuskilabs" width="160">
+  </picture>
+</p>

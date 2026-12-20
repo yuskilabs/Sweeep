@@ -403,12 +403,20 @@ struct ListaRestos: View {
     let restos: [Resto]
     @Binding var marcados: Set<String>
     let porDueno: Bool
-    var ordenTamano = false     // grupos del que más ocupa al que menos (Limpieza)
+    var ordenTamano = false     // grupos del que más ocupa al que menos
+    var ordenGrupos: [String] = []   // orden fijo de los grupos; dentro, del que más ocupa al que menos (Limpieza)
 
     var grupos: [GrupoRestos] {
         if porDueno {
             let dic = Dictionary(grouping: restos) { $0.dueno ?? "?" }
             let total: (String) -> Int64 = { k in dic[k]!.reduce(Int64(0)) { $0 + $1.tamano } }
+            if !ordenGrupos.isEmpty {
+                let pos: (String) -> Int = { ordenGrupos.firstIndex(of: $0) ?? Int.max }
+                return dic.keys.sorted { pos($0) < pos($1) }.map { k in
+                    GrupoRestos(id: k, titulo: k, icono: Limpieza.iconoGrupo(k),
+                                restos: dic[k]!.sorted { $0.tamano > $1.tamano })
+                }
+            }
             let claves = ordenTamano
                 ? dic.keys.sorted { total($0) > total($1) }
                 : dic.keys.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
@@ -490,7 +498,11 @@ struct FilaResto: View {
                     .labelsHidden()
                     .toggleStyle(.checkbox)
             }
-            if resto.esArchivo {
+            if let i = resto.icono {
+                Image(nsImage: NSWorkspace.shared.icon(forFile: i))
+                    .resizable()
+                    .frame(width: 22, height: 22)
+            } else if resto.esArchivo {
                 Image(nsImage: NSWorkspace.shared.icon(forFile: resto.url.path))
                     .resizable()
                     .frame(width: 18, height: 18)
@@ -525,7 +537,7 @@ struct FilaResto: View {
                     .help("Es del sistema: hará falta tu contraseña")
             }
             if !resto.soloInfo {
-                Insignia(confianza: resto.confianza, compartido: resto.compartido)
+                Insignia(confianza: resto.confianza, compartido: resto.compartido, etiqueta: resto.etiqueta)
             }
             Text(resto.esArchivo || resto.deRoot ? Formato.tamano(resto.tamano) : "")
                 .monospacedDigit()
@@ -545,9 +557,10 @@ struct FilaResto: View {
 struct Insignia: View {
     let confianza: Confianza
     let compartido: Bool
+    var etiqueta: String? = nil
 
     var body: some View {
-        let (texto, color): (String, Color) = compartido ? ("Compartido", .gray) : {
+        let (texto, color): (String, Color) = compartido ? ("Compartido", .gray) : etiqueta.map { ($0, Color.orange) } ?? {
             switch confianza {
             case .seguro: return ("Seguro", .green)
             case .probable: return ("Probable", .blue)
@@ -758,7 +771,7 @@ struct VistaLimpieza: View {
                 }
                 .frame(maxWidth: .infinity)
             } else {
-                ListaRestos(restos: store.limpieza, marcados: $store.marcadosLimpieza, porDueno: true, ordenTamano: true)
+                ListaRestos(restos: store.limpieza, marcados: $store.marcadosLimpieza, porDueno: true, ordenGrupos: Limpieza.grupos)
             }
             Divider()
             BarraAccion(restos: store.limpieza, marcados: $store.marcadosLimpieza, modo: .limpieza)

@@ -1,6 +1,6 @@
 # SinRastro: estado del proyecto
 
-Última actualización: 20/12/2026 · versión: **1.4**
+Última actualización: 20/12/2026 · versión: **1.4.1**
 
 ## Qué es
 
@@ -48,13 +48,13 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - Color de la marca: turquesa `#38D1B8` (en fondo claro `#1FA894`), fondo grafito `#2B2F3A`→`#16181E`.
 - Menú del Finder: una sola entrada «SinRastro» con el logo y submenú Desinstalar / Restablecer (extensión Finder Sync; se activa o desactiva en Ajustes con `pluginkit`). El icono del menú es el de la app (con recuadro) a 18 pt, en versión clara u oscura según el modo, con una marca simplificada para tamaños pequeños (`Resources/MenuClaro.png` / `MenuOscuro.png`).
 
-## Funciones actuales (1.4)
+## Funciones actuales (1.4.1)
 
 - Desinstalar y Restablecer (borra datos y ajustes; deja la app), para una o varias apps.
 - Búsqueda en la Librería del usuario y del sistema, `/private/var/folders`, `/Users/Shared`, recibos .pkg, enlaces de terminal, iCloud Drive (sin marcar), permisos TCC, fichas de Homebrew, extensiones del sistema/red y VPN (informativas) y Librería de root (opcional, con contraseña).
 - Agentes de arranque detenidos con `launchctl bootout`. Reinicio de `cfprefsd` tras borrar preferencias. Quitar del Dock.
 - Huérfanos: archivos, permisos de privacidad e ítems de inicio.
-- Limpieza (pestaña propia, `Sources/Limpieza.swift`): cachés de `~/Library/Caches` y de los contenedores, registros de `~/Library/Logs` e informes de fallos, e instaladores (.dmg/.pkg, y comprimidos con nombre de una app instalada) en Descargas. Sin Apple ni carpetas de servicios; lo de apps abiertas y los instaladores sin app reconocida salen sin marcar. Mínimo 512 KB por elemento.
+- Limpieza (pestaña propia, `Sources/Limpieza.swift`): cachés de `~/Library/Caches` y de los contenedores, registros de `~/Library/Logs` e informes de fallos, e instaladores (.dmg/.pkg, y comprimidos con nombre de una app instalada) en Descargas. Solo cachés/registros de apps instaladas (por Bundle ID o nombre) o de su fabricante (carpeta compartida, p. ej. «Google»: sale como Compartido y sin marcar); nada de Apple, de librerías (Sentry, Crashlytics, CCTClearcutLogger…) ni de apps desinstaladas (eso es Huérfanos). Tres bloques (Instaladores, Cachés, Registros e Informes de fallos) con icono y nombre de la app. Lo de apps abiertas y los instaladores sin app («Revisar») salen sin marcar. Mínimo 512 KB por elemento.
 - Homebrew: si la app es un cask instalado (Caskroom), resto «Desinstalar también de Homebrew» que ejecuta `brew uninstall --cask --force` como usuario al final del borrado.
 - Permisos delicados (Accesibilidad, Grabación de pantalla, Acceso total, etc.) se muestran aparte, solo informativos, con botón a su panel de Ajustes.
 - Historial con «Devolver a su sitio». Exclusiones. Lista ordenable por nombre, tamaño o último uso.
@@ -69,10 +69,11 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - 1.2.1: marca con letra redondeada muy negrita, logo recortado y más grande junto al nombre, icono del menú del Finder más grande y nítido (icono de la app claro u oscuro según el modo).
 - 1.3: contraseña de administrador una sola vez por sesión (con Touch ID si macOS lo ofrece), marca con Baloo 2 (Sin 500 / Rastro 800) dentro de la app, banner apaisado 1280×400 sin «yuskilabs».
 - 1.4: pestaña Limpieza (cachés, registros, instaladores en Descargas), desinstalar también de Homebrew, permisos delicados con enlace a Ajustes, logo con nombre en la pantalla inicial, texto de la barra lateral 2 pt más abajo.
+- 1.4.1: Limpieza afinada (sin cachés de macOS ni librerías, carpetas de fabricante como Compartido, bloques por tipo con icono de la app) y logo de yuskilabs al final del LÉEME (`assets/yuskilabs-claro.svg` / `-oscuro.svg`).
 
 ## Pendiente de comprobar en el Mac
 
-- 1.4: pestaña Limpieza, brew uninstall --cask, botones de permisos a Ajustes, pantalla inicial.
+- 1.4: pestaña Limpieza (probada: encontró lo esperado, pero se colaban cachés de Apple → corregido en 1.4.1), brew uninstall --cask, botones de permisos a Ajustes, pantalla inicial.
 
 - 1.3: que la contraseña se pida una sola vez por sesión, si sale Touch ID, y que borrar/restaurar/Librería de root sigan funcionando con la sesión de root.
 
