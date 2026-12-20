@@ -152,10 +152,12 @@ enum Admin {
     }
 
     private static func escribir(_ fd: Int32, _ texto: String) -> Bool {
-        var bytes = Array(texto.utf8)
+        let bytes = Array(texto.utf8)
+        let total = bytes.count
         var hecho = 0
-        while hecho < bytes.count {
-            let n = bytes.withUnsafeMutableBytes { write(fd, $0.baseAddress! + hecho, bytes.count - hecho) }
+        while hecho < total {
+            let desde = hecho
+            let n = bytes.withUnsafeBytes { write(fd, $0.baseAddress! + desde, total - desde) }
             if n < 0 && errno == EINTR { continue }
             if n <= 0 { return false }
             hecho += n
