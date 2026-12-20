@@ -520,6 +520,13 @@ struct FilaResto: View {
                 Text(resto.motivo)
                     .font(.caption2).foregroundStyle(.secondary)
                     .lineLimit(1)
+                if resto.abierta {
+                    Label("Está abierta", systemImage: "circle.fill")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .labelStyle(.titleAndIcon)
+                        .imageScale(.small)
+                }
                 if let aviso = resto.aviso {
                     Label(aviso, systemImage: "exclamationmark.triangle.fill")
                         .font(.caption2)
@@ -528,16 +535,6 @@ struct FilaResto: View {
                 }
             }
             Spacer(minLength: 8)
-            if resto.appAbierta != nil {
-                Button {
-                    store.cerrarYLimpiar(resto)
-                } label: {
-                    Label("Cerrar y limpiar", systemImage: "xmark.circle")
-                }
-                .controlSize(.small)
-                .disabled(store.borrando)
-                .help("Cierra la app, mueve esto a la Papelera y la vuelve a abrir")
-            }
             if let a = resto.ajustesURL, let u = URL(string: a) {
                 Button("Abrir Ajustes") { NSWorkspace.shared.open(u) }
                     .controlSize(.small)
@@ -783,6 +780,16 @@ struct VistaLimpieza: View {
                 .frame(maxWidth: .infinity)
             } else {
                 ListaRestos(restos: store.limpieza, marcados: $store.marcadosLimpieza, porDueno: true, ordenGrupos: Limpieza.grupos)
+                if store.limpieza.contains(where: { $0.abierta }) {
+                    Divider()
+                    Label("Las apps abiertas se limpian sin cerrarlas: no pasa nada, porque vuelven a crear su caché. El espacio se libera del todo cuando las cierres y vacíes la Papelera.",
+                          systemImage: "info.circle")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                }
             }
             Divider()
             BarraAccion(restos: store.limpieza, marcados: $store.marcadosLimpieza, modo: .limpieza)

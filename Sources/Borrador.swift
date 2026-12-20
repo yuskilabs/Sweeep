@@ -18,8 +18,19 @@ enum Borrador {
     /// Se llama fuera del hilo principal.
     static func borrar(_ todos: [Resto], apps: [AppInfo]) -> Resultado {
         var res = Resultado()
-        let restos = todos.filter { !$0.soloInfo }
-        apps.forEach(cerrar)
+        var restos = todos.filter { !$0.soloInfo }
+        // Cerrar las apps sin forzar: si alguna no se cierra (p. ej. tiene cambios sin guardar), no se toca nada suyo.
+        let sinCerrar = apps.filter { !cerrar($0) }
+        if !sinCerrar.isEmpty {
+            let motivo = "La app sigue abierta (quizá tiene cambios sin guardar): ciérrala y vuelve a intentarlo"
+            let nombres = Set(sinCerrar.map(\.nombreVisible))
+            let rutas = Set(sinCerrar.map(\.url.path))
+            let suyos: (Resto) -> Bool = { r in
+                apps.count == 1 || rutas.contains(r.id) || (r.dueno.map { nombres.contains($0) } ?? false)
+            }
+            for r in restos where suyos(r) { res.fallos.append((r, motivo)) }
+            restos.removeAll(where: suyos)
+        }
 
         // Detener los agentes de usuario antes de borrar sus plists.
         let uid = getuid()
@@ -82,20 +93,27 @@ enum Borrador {
         return res
     }
 
-    /// Cierra la app (y sus componentes) si están abiertos.
-    static func cerrar(_ app: AppInfo) {
+    /// Pide a la app (y a sus componentes) que se cierren, sin forzar. Devuelve false si siguen abiertos.
+    @discardableResult
+    static func cerrar(_ app: AppInfo) -> Bool {
         let ids = [app.bundleID] + app.idsInternos
         var abiertas: [NSRunningApplication] = []
         for id in ids { abiertas += NSRunningApplication.runningApplications(withBundleIdentifier: id) }
-        guard !abiertas.isEmpty else { return }
+        guard !abiertas.isEmpty else { return true }
         Log.write("cerrando \(abiertas.count) procesos de \(app.bundleID)")
         abiertas.forEach { $0.terminate() }
-        for _ in 0..<25 {
-            if abiertas.allSatisfy({ $0.isTerminated }) { return }
+        // Hasta 15 s: da tiempo a contestar si la app pregunta por cambios sin guardar
+        for _ in 0..<75 {
+            if abiertas.allSatisfy({ $0.isTerminated }) { Thread.sleep(forTimeInterval: 0.3); return true }
             Thread.sleep(forTimeInterval: 0.2)
         }
-        abiertas.filter { !$0.isTerminated }.forEach { $0.forceTerminate() }
-        Thread.sleep(forTimeInterval: 0.5)
+        // Los procesos auxiliares (sin ventanas ni documentos) se fuerzan; la app principal, no.
+        let quedan = abiertas.filter { !$0.isTerminated }
+        let principal = quedan.filter { $0.bundleIdentifier == app.bundleID }
+        quedan.filter { $0.bundleIdentifier != app.bundleID }.forEach { $0.forceTerminate() }
+        if principal.isEmpty { Thread.sleep(forTimeInterval: 0.5); return true }
+        Log.write("\(app.bundleID) no se cerró; no se fuerza")
+        return false
     }
 
     static func comoAdministrador(_ restos: [Resto], _ res: inout Resultado) {

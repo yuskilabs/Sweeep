@@ -97,10 +97,7 @@ enum Limpieza {
             case .app(let a, let abierta):
                 r.titulo = a.nombreVisible
                 r.icono = a.url.path
-                if abierta {
-                    r.aviso = "La app está abierta: usa «Cerrar y limpiar» o ciérrala antes"
-                    r.appAbierta = a.url.path
-                }
+                r.abierta = abierta
             case .fabricante(let f, let apps):
                 let nombres = apps.map(\.nombreVisible).sorted()
                 r.titulo = "\(f) (\(nombres.prefix(3).joined(separator: ", "))\(nombres.count > 3 ? "…" : ""))"
