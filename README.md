@@ -1,0 +1,46 @@
+# SinRastro
+
+Desinstalador sencillo para macOS. Borra una app y **todos** sus restos: contenedores, grupos de apps, agentes y servicios de arranque, preferencias, cachés, recibos de instalación y demás. También encuentra restos de apps que ya borraste.
+
+<p align="center"><img src="assets/icon.png" width="160" alt="Icono de SinRastro"></p>
+
+## Qué hace
+
+- **Lee la huella de la app.** Saca el Bundle ID del Info.plist, el Team ID y los App Groups de su firma, y los identificadores de lo que lleva dentro (apps auxiliares, extensiones, servicios XPC, LoginItems y plists de launchd).
+- **Busca en toda la Librería**, la tuya y la del sistema: Application Support, Caches, Preferences (también ByHost), Containers, Group Containers, Saved Application State, HTTPStorages, WebKit, Cookies, Logs e informes de fallos, LaunchAgents, LaunchDaemons, PrivilegedHelperTools, extensiones y complementos, y las carpetas temporales de `/private/var/folders`.
+- **Recibos de paquetes.** Si la app se instaló con un .pkg, lista los archivos que puso el instalador y borra el recibo (`pkgutil --forget`).
+- **Agentes de arranque.** Los detiene con `launchctl bootout` antes de borrar su plist.
+- **Niveles de confianza**: *Seguro* (coincide el Bundle ID o un grupo de la app), *Probable* (mismo nombre o fabricante) y *Dudoso* (nombre parecido). Todos van marcados, salvo lo **compartido** con otra app instalada del mismo fabricante.
+- **Nunca borra nada del todo**: todo va a la Papelera. Lo que es del sistema se mueve con una sola petición de contraseña.
+- **Restos huérfanos**: busca archivos con el identificador de apps que ya no están instaladas.
+- **Historial** de lo que se ha movido a la Papelera.
+- Puedes arrastrar una app a la ventana o al icono del Dock.
+
+No se queda en segundo plano ni vigila la Papelera: la abres cuando quieres desinstalar algo.
+
+## Requisitos
+
+- Mac con Apple Silicon y macOS 13 o posterior.
+
+## Permisos
+
+- **Acceso total al disco** (Ajustes del Sistema › Privacidad y seguridad): sin él no se pueden ver los contenedores ni los datos protegidos de otras apps. La app avisa y abre el panel.
+- **Gestión de apps**: macOS puede pedirlo la primera vez que SinRastro mueve una app a la Papelera.
+
+## Compilación
+
+Cada cambio en `main` se compila en GitHub Actions (macOS). El zip queda en la rama `app` y el registro de compilación en la rama `registro`. Para compilar en local hacen falta las Command Line Tools de Xcode:
+
+```bash
+./build.sh        # crea build/SinRastro.app
+```
+
+La app se firma con el mismo certificado propio y estable que BrilloSolar (secretos `SIGN_P12` y `SIGN_P12_PASSWORD`), para que macOS conserve los permisos entre versiones. Sin esos secretos se firma ad hoc.
+
+## Diagnóstico
+
+La app escribe un registro en `~/Library/Logs/SinRastro.log`.
+
+---
+
+yuskilabs

@@ -1,0 +1,6 @@
+build/
+*.log
+.DS_Store
+*.p12
+*.key
+key.pem

@@ -1,0 +1,132 @@
+import Foundation
+
+// MARK: - Nivel de confianza de un resto
+
+enum Confianza: Int, Comparable {
+    case dudoso = 0, probable = 1, seguro = 2
+
+    static func < (a: Confianza, b: Confianza) -> Bool { a.rawValue < b.rawValue }
+
+    var etiqueta: String {
+        switch self {
+        case .seguro: return "Seguro"
+        case .probable: return "Probable"
+        case .dudoso: return "Dudoso"
+        }
+    }
+}
+
+// MARK: - Tipo de resto (para agrupar en la lista)
+
+enum Categoria: Int, CaseIterable, Comparable {
+    case app, arranque, contenedores, soporte, preferencias, caches, estado, web, registros, extensiones, paquete, otros
+
+    static func < (a: Categoria, b: Categoria) -> Bool { a.rawValue < b.rawValue }
+
+    var titulo: String {
+        switch self {
+        case .app: return "Aplicación"
+        case .arranque: return "Agentes y servicios de arranque"
+        case .contenedores: return "Contenedores"
+        case .soporte: return "Datos de la app"
+        case .preferencias: return "Preferencias"
+        case .caches: return "Cachés y temporales"
+        case .estado: return "Estado guardado"
+        case .web: return "Datos web y cookies"
+        case .registros: return "Registros e informes de fallos"
+        case .extensiones: return "Extensiones y complementos"
+        case .paquete: return "Instalado por un paquete (.pkg)"
+        case .otros: return "Otros"
+        }
+    }
+
+    var icono: String {
+        switch self {
+        case .app: return "app"
+        case .arranque: return "power"
+        case .contenedores: return "shippingbox"
+        case .soporte: return "folder"
+        case .preferencias: return "slider.horizontal.3"
+        case .caches: return "clock.arrow.circlepath"
+        case .estado: return "macwindow"
+        case .web: return "globe"
+        case .registros: return "doc.text"
+        case .extensiones: return "puzzlepiece.extension"
+        case .paquete: return "shippingbox.circle"
+        case .otros: return "questionmark.folder"
+        }
+    }
+}
+
+/// Un agente o servicio de launchd que hay que detener antes de borrar su plist.
+struct ServicioArranque: Hashable {
+    let sistema: Bool   // true: LaunchDaemon (dominio system); false: LaunchAgent (dominio del usuario)
+}
+
+// MARK: - Un resto encontrado
+
+struct Resto: Identifiable, Hashable {
+    let url: URL
+    var id: String { url.path }
+    var categoria: Categoria
+    var confianza: Confianza
+    var motivo: String
+    var compartido = false
+    var tamano: Int64 = 0
+    var requiereAdmin = false
+    var servicio: ServicioArranque?
+    var recibo: String?          // identificador de paquete: se borra con pkgutil --forget
+    var dueno: String?           // en los huérfanos: identificador al que pertenece
+}
+
+// MARK: - Una app instalada
+
+struct AppInfo: Identifiable, Hashable {
+    let url: URL
+    var id: String { url.path }
+    let nombre: String           // nombre del archivo sin .app
+    let nombreVisible: String
+    let bundleID: String
+    let version: String
+    let ejecutable: String
+    let nombreBundle: String
+    var teamID: String?
+    var grupos: [String] = []
+    var idsInternos: [String] = []
+    var etiquetasArranque: [String] = []
+    var completa = false
+}
+
+// MARK: - Historial
+
+struct EntradaHistorial: Codable, Identifiable {
+    var id = UUID()
+    let fecha: Date
+    let app: String
+    let elementos: [String]
+    let bytes: Int64
+}
+
+// MARK: - Formatos
+
+enum Formato {
+    static let home = FileManager.default.homeDirectoryForCurrentUser.path
+
+    static func tamano(_ b: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: b, countStyle: .file)
+    }
+
+    static func ruta(_ u: URL) -> String {
+        let p = u.path
+        if p == home { return "~" }
+        if p.hasPrefix(home + "/") { return "~" + p.dropFirst(home.count) }
+        return p
+    }
+
+    static let fecha: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "es_ES")
+        f.dateFormat = "d MMM yyyy, HH:mm"
+        return f
+    }()
+}

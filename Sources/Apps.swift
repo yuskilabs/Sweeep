@@ -1,0 +1,142 @@
+import Foundation
+import AppKit
+import Security
+
+/// Lectura de las apps instaladas y de su «huella» (Bundle ID, Team ID, grupos, componentes internos).
+enum Apps {
+    static let fm = FileManager.default
+    static let home = FileManager.default.homeDirectoryForCurrentUser
+
+    static var carpetas: [URL] {
+        [URL(fileURLWithPath: "/Applications"), home.appendingPathComponent("Applications")]
+    }
+
+    /// Lista rápida (solo Info.plist). La firma y los componentes se completan después.
+    static func instaladas() -> [AppInfo] {
+        var urls: [URL] = []
+        for base in carpetas {
+            guard let items = try? fm.contentsOfDirectory(at: base, includingPropertiesForKeys: [.isDirectoryKey],
+                                                          options: [.skipsHiddenFiles]) else { continue }
+            for u in items {
+                if u.pathExtension.lowercased() == "app" {
+                    urls.append(u)
+                } else if (try? u.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
+                    // Subcarpetas: Utilidades, carpetas de fabricantes, Setapp…
+                    if let sub = try? fm.contentsOfDirectory(at: u, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) {
+                        for s in sub where s.pathExtension.lowercased() == "app" { urls.append(s) }
+                    }
+                }
+            }
+        }
+        var vistos = Set<String>()
+        var res: [AppInfo] = []
+        for u in urls {
+            let real = u.resolvingSymlinksInPath().path
+            guard !vistos.contains(real) else { continue }
+            vistos.insert(real)
+            if esDelSistema(u) { continue }
+            if let a = info(u), a.bundleID.lowercased() != "com.yuskilabs.sinrastro" { res.append(a) }
+        }
+        return res.sorted { $0.nombreVisible.localizedCaseInsensitiveCompare($1.nombreVisible) == .orderedAscending }
+    }
+
+    /// Apps del volumen del sistema (Safari…): no se pueden borrar.
+    static func esDelSistema(_ u: URL) -> Bool {
+        if let v = try? u.resourceValues(forKeys: [.volumeIsReadOnlyKey]), v.volumeIsReadOnly == true { return true }
+        return false
+    }
+
+    static func plist(_ u: URL) -> [String: Any]? {
+        let candidatos = [
+            u.appendingPathComponent("Contents/Info.plist"),
+            u.appendingPathComponent("WrappedBundle/Info.plist"),   // apps de iPhone/iPad
+            u.appendingPathComponent("Info.plist"),
+        ]
+        for p in candidatos {
+            if let d = NSDictionary(contentsOf: p) as? [String: Any] { return d }
+        }
+        // Apps de iPhone/iPad: Wrapper/Nombre.app/Info.plist
+        if let w = try? fm.contentsOfDirectory(at: u.appendingPathComponent("Wrapper"), includingPropertiesForKeys: nil),
+           let inner = w.first(where: { $0.pathExtension == "app" }),
+           let d = NSDictionary(contentsOf: inner.appendingPathComponent("Info.plist")) as? [String: Any] {
+            return d
+        }
+        return nil
+    }
+
+    static func info(_ u: URL) -> AppInfo? {
+        guard let d = plist(u), let bid = d["CFBundleIdentifier"] as? String, !bid.isEmpty else { return nil }
+        let nombre = u.deletingPathExtension().lastPathComponent
+        var visible = fm.displayName(atPath: u.path)
+        if visible.lowercased().hasSuffix(".app") { visible = String(visible.dropLast(4)) }
+        return AppInfo(url: u,
+                       nombre: nombre,
+                       nombreVisible: visible,
+                       bundleID: bid,
+                       version: (d["CFBundleShortVersionString"] as? String) ?? (d["CFBundleVersion"] as? String) ?? "",
+                       ejecutable: (d["CFBundleExecutable"] as? String) ?? "",
+                       nombreBundle: (d["CFBundleName"] as? String) ?? nombre)
+    }
+
+    /// Añade firma (Team ID y grupos) y los identificadores de sus componentes internos.
+    static func completar(_ a: AppInfo) -> AppInfo {
+        if a.completa { return a }
+        var r = a
+        let f = firma(a.url)
+        r.teamID = f.team
+        r.grupos = f.grupos
+        let i = internos(a.url, bid: a.bundleID)
+        r.idsInternos = i.ids
+        r.etiquetasArranque = i.etiquetas
+        r.completa = true
+        return r
+    }
+
+    static func firma(_ u: URL) -> (team: String?, grupos: [String]) {
+        var code: SecStaticCode?
+        guard SecStaticCodeCreateWithPath(u as CFURL, SecCSFlags(), &code) == errSecSuccess, let code else { return (nil, []) }
+        var info: CFDictionary?
+        guard SecCodeCopySigningInformation(code, SecCSFlags(rawValue: UInt32(kSecCSSigningInformation)), &info) == errSecSuccess,
+              let d = info as? [String: Any] else { return (nil, []) }
+        let team = d[kSecCodeInfoTeamIdentifier as String] as? String
+        var grupos: [String] = []
+        if let ent = d[kSecCodeInfoEntitlementsDict as String] as? [String: Any] {
+            grupos += (ent["com.apple.security.application-groups"] as? [String]) ?? []
+        }
+        return (team, grupos)
+    }
+
+    /// Bundle IDs de apps auxiliares, extensiones y servicios XPC que lleva dentro, y etiquetas de sus plists de launchd.
+    static func internos(_ u: URL, bid: String) -> (ids: [String], etiquetas: [String]) {
+        let contents = u.appendingPathComponent("Contents")
+        var ids = Set<String>()
+        var etiquetas = Set<String>()
+        let prefijo = Coincidencia.prefijoFabricante(bid.lowercased())
+        guard let en = fm.enumerator(at: contents, includingPropertiesForKeys: [.isDirectoryKey],
+                                     options: [.skipsHiddenFiles]) else { return ([], []) }
+        var n = 0
+        for case let x as URL in en {
+            n += 1
+            if n > 30000 { break }
+            let ext = x.pathExtension.lowercased()
+            let padre = x.deletingLastPathComponent().lastPathComponent
+            if ext == "framework" || ext == "lproj" || ext == "nib" || ext == "car" { en.skipDescendants(); continue }
+            if en.level > 5 { en.skipDescendants(); continue }
+            if ["app", "appex", "xpc", "systemextension"].contains(ext) {
+                if let d = plist(x), let id = d["CFBundleIdentifier"] as? String { ids.insert(id) }
+            } else if ext == "plist", padre == "LaunchAgents" || padre == "LaunchDaemons" {
+                if let d = NSDictionary(contentsOf: x) as? [String: Any], let l = d["Label"] as? String { etiquetas.insert(l) }
+            } else if padre == "LaunchServices" {
+                ids.insert(x.lastPathComponent)
+            }
+        }
+        ids.remove(bid)
+        let validos = ids.filter { id in
+            let l = id.lowercased()
+            if l.hasPrefix("com.apple.") || l.hasPrefix("com.github.electron") || l.hasPrefix("org.sparkle-project.") { return false }
+            return !prefijo.isEmpty && l.hasPrefix(prefijo)
+        }
+        let etis = etiquetas.filter { !$0.lowercased().hasPrefix("com.apple.") }
+        return (validos.sorted(), etis.sorted())
+    }
+}
