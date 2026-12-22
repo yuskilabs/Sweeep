@@ -1,6 +1,6 @@
 # Sweeep: estado del proyecto
 
-Última actualización: 20/12/2026 · versión: **2.4**
+Última actualización: 20/12/2026 · versión: **2.4.1**
 
 ## Qué es
 
@@ -76,6 +76,7 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 
 ## Historial
 
+- 2.4.1: Arranque ya no atribuye a una app lo que solo es del mismo fabricante (el actualizador de Google salía como «Gemini»): sale con el nombre de su .app/.bundle, su icono y «Compartido · de Chrome, Gemini». El interruptor lee también lo desactivado en Ajustes › Ítems de inicio › Actividad en segundo plano (no queda en `print-disabled`): activo = sin desactivar con launchctl **y** cargado (`launchctl list` para agentes, `launchctl print system/etiqueta` para servicios). Si al activar macOS no lo carga, se avisa y se abre ese panel.
 - 2.4: pestaña Arranque (interruptor, Finder y Papelera), perfiles de configuración, orden por tamaño con datos y atajos ⌘F, ⌘R y ⌘⌫. Barra lateral algo más ancha para las cinco pestañas.
 - 2.3: apps duplicadas (con datos protegidos para la copia que se queda), menú del clic derecho en los restos con vista rápida y exclusión, y «Copiar lista».
 - 2.2: apps solo para Intel marcadas y con aviso de macOS 28; filtro de la lista «Solo Intel» y «Sin usar en 3 meses» con total al pie.
@@ -99,6 +100,7 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 
 ## Pendiente de comprobar en el Mac
 
+- 2.4.1: que lo apagado en Ajustes salga como «Desactivado en Ajustes» y los servicios (daemons) salgan con su estado real (depende de que `launchctl print system/…` funcione sin contraseña).
 - 2.4: Arranque (que desactivar/activar agentes y servicios funcione y se mantenga tras reiniciar; quitar y volver a añadir ítems de inicio; Papelera y devolver desde el Historial), perfiles (salida de `profiles` como usuario), «Con datos», atajos y que las cinco pestañas quepan en la barra lateral.
 
 - 2.3: duplicadas (prueba con una copia en Descargas), que al quitar una copia los datos salgan sin marcar, vista rápida (clic derecho y doble clic, sin que el doble clic moleste al marcar), «No tocar nunca» y «Copiar lista».

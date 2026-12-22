@@ -36,22 +36,29 @@ struct ElementoArranque: Identifiable, Hashable {
     var programaExiste = true
     var app: AppInfo?             // app a la que pertenece, si se sabe
     var seguro = false            // true: el programa está dentro de la app o coincide su identificador
+    var desactivadoEnAjustes = false   // no lo ha desactivado Sweeep pero macOS no lo carga (Ajustes › Ítems de inicio)
+    var nombrePrograma: String?   // nombre del .app o .bundle que lo ejecuta (si no es de una app concreta)
+    var iconoPrograma: String?    // ruta de ese .app o .bundle
+    var fabricante: [String] = [] // apps instaladas del mismo fabricante (cuando no es de una sola)
 
     var id: String { "\(tipo.rawValue):\(url.path):\(etiqueta)" }
-    var nombre: String { app?.nombreVisible ?? etiqueta }
+    var nombre: String { app?.nombreVisible ?? nombrePrograma ?? etiqueta }
 }
 
 enum Arranque {
     static let fm = FileManager.default
     static let home = FileManager.default.homeDirectoryForCurrentUser
     static let claveDesactivados = "itemsInicioDesactivados"
+    static let mensajeAjustes = "macOS lo tiene desactivado en Ajustes › General › Ítems de inicio › Actividad en segundo plano. Actívalo allí (te abro el panel)"
 
     /// Se llama fuera del hilo principal.
     static func listar(apps: [AppInfo]) -> [ElementoArranque] {
         let uid = getuid()
         let desUsuario = desactivados(Buscador.ejecutar("/bin/launchctl", ["print-disabled", "gui/\(uid)"]).1)
         let desSistema = desactivados(Buscador.ejecutar("/bin/launchctl", ["print-disabled", "system"]).1)
-        let enMarcha = cargados(Buscador.ejecutar("/bin/launchctl", ["list"]).1)
+        let lista = Buscador.ejecutar("/bin/launchctl", ["list"]).1
+        let enMarcha = cargados(lista, soloConProceso: true)
+        let cargadosUsuario = cargados(lista, soloConProceso: false)
 
         var res: [ElementoArranque] = []
         let carpetas: [(URL, ElementoArranque.Tipo)] = [
@@ -68,13 +75,25 @@ enum Arranque {
                 let programa = (d["Program"] as? String) ?? (d["ProgramArguments"] as? [String])?.first
                 let anulado = tipo == .servicio ? desSistema[etiqueta] : desUsuario[etiqueta]
                 let desactivadoPlist = (d["Disabled"] as? Bool) ?? false
+                let desactivado = anulado ?? desactivadoPlist
+                // macOS puede no cargarlo aunque no esté desactivado con launchctl: es el interruptor de
+                // Ajustes › General › Ítems de inicio › Actividad en segundo plano.
+                let cargado = tipo == .servicio
+                    ? Buscador.ejecutar("/bin/launchctl", ["print", "system/\(etiqueta)"]).0 == 0
+                    : cargadosUsuario.contains(etiqueta)
                 var e = ElementoArranque(tipo: tipo, etiqueta: etiqueta, url: u, programa: programa,
-                                         activo: !(anulado ?? desactivadoPlist))
+                                         activo: !desactivado && cargado)
+                e.desactivadoEnAjustes = !desactivado && !cargado
                 e.enMarcha = tipo != .servicio && enMarcha.contains(etiqueta)
                 if let p = programa, p.hasPrefix("/") { e.programaExiste = fm.fileExists(atPath: p) }
                 let d2 = dueno(etiqueta: etiqueta, programa: programa, apps: apps)
                 e.app = d2.0
                 e.seguro = d2.1
+                e.fabricante = d2.2
+                if let p = programa, let paquete = paquete(p) {
+                    e.nombrePrograma = URL(fileURLWithPath: paquete).deletingPathExtension().lastPathComponent
+                    e.iconoPrograma = fm.fileExists(atPath: paquete) ? paquete : nil
+                }
                 res.append(e)
             }
         }
@@ -112,24 +131,39 @@ enum Arranque {
         return r
     }
 
-    /// Salida de `launchctl list`: PID  estado  etiqueta. Solo los que tienen proceso.
-    static func cargados(_ salida: String) -> Set<String> {
+    /// Salida de `launchctl list`: PID  estado  etiqueta. Con soloConProceso, solo los que están funcionando.
+    static func cargados(_ salida: String, soloConProceso: Bool) -> Set<String> {
         var r = Set<String>()
         for l in salida.split(separator: "\n").dropFirst() {
             let c = l.split(separator: "\t").map(String.init)
-            if c.count == 3, c[0] != "-" { r.insert(c[2]) }
+            if c.count == 3, !soloConProceso || c[0] != "-" { r.insert(c[2]) }
         }
         return r
     }
 
-    static func dueno(etiqueta: String, programa: String?, apps: [AppInfo]) -> (AppInfo?, Bool) {
-        if let p = programa, let a = apps.first(where: { p.hasPrefix($0.url.path + "/") }) { return (a, true) }
+    /// El .app o .bundle más exterior que contiene el programa (p. ej. GoogleUpdater.app).
+    static func paquete(_ programa: String) -> String? {
+        let comps = programa.split(separator: "/", omittingEmptySubsequences: false)
+        for i in comps.indices {
+            let c = comps[i].lowercased()
+            if c.hasSuffix(".app") || c.hasSuffix(".bundle") { return comps[...i].joined(separator: "/") }
+        }
+        return nil
+    }
+
+    /// App a la que pertenece. Si solo coincide el fabricante (p. ej. el actualizador de Google), no se
+    /// atribuye a ninguna app: se devuelven las apps de ese fabricante.
+    static func dueno(etiqueta: String, programa: String?, apps: [AppInfo]) -> (AppInfo?, Bool, [String]) {
+        if let p = programa, let a = apps.first(where: { p.hasPrefix($0.url.path + "/") }) { return (a, true, []) }
         let l = etiqueta.lowercased()
-        if let a = apps.first(where: { $0.etiquetasArranque.contains(etiqueta) }) { return (a, true) }
-        if let a = apps.first(where: { l.hasPrefix($0.bundleID.lowercased()) }) { return (a, true) }
+        if let a = apps.first(where: { $0.etiquetasArranque.contains(etiqueta) }) { return (a, true, []) }
+        if let a = apps.first(where: { l.hasPrefix($0.bundleID.lowercased()) }) { return (a, true, []) }
         let pre = Coincidencia.prefijoFabricante(l)
-        if !pre.isEmpty, let a = apps.first(where: { $0.bundleID.lowercased().hasPrefix(pre) }) { return (a, false) }
-        return (nil, false)
+        if !pre.isEmpty {
+            let delFabricante = apps.filter { $0.bundleID.lowercased().hasPrefix(pre) }.map(\.nombreVisible)
+            return (nil, false, Array(Set(delFabricante)).sorted())
+        }
+        return (nil, false, [])
     }
 
     // MARK: - Activar y desactivar
@@ -160,6 +194,9 @@ enum Arranque {
                 let c = Buscador.ejecutar("/bin/launchctl", ["enable", "\(dominio)/\(e.etiqueta)"]).0
                 if c != 0 { return "launchctl no dejó activarlo" }
                 Buscador.ejecutar("/bin/launchctl", ["bootstrap", dominio, ruta])   // si ya estaba cargado, da igual
+                if Buscador.ejecutar("/bin/launchctl", ["print", "\(dominio)/\(e.etiqueta)"]).0 != 0 {
+                    return Arranque.mensajeAjustes
+                }
             } else {
                 let c = Buscador.ejecutar("/bin/launchctl", ["disable", "\(dominio)/\(e.etiqueta)"]).0
                 if c != 0 { return "launchctl no dejó desactivarlo" }

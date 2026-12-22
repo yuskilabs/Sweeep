@@ -457,8 +457,10 @@ final class Store: ObservableObject {
                 self.cambiandoArranque.remove(e.id)
                 if let fallo {
                     self.mensaje = Mensaje(titulo: "No se pudo \(activar ? "activar" : "desactivar")", texto: "\(e.etiqueta): \(fallo).")
+                    if fallo == Arranque.mensajeAjustes, let u = URL(string: SegundoPlano.ajustes) { NSWorkspace.shared.open(u) }
                 } else if let i = self.arranque.firstIndex(where: { $0.id == e.id }) {
                     self.arranque[i].activo = activar
+                    self.arranque[i].desactivadoEnAjustes = false
                     if !activar { self.arranque[i].enMarcha = false }
                 }
             }

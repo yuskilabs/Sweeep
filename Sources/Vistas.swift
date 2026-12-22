@@ -1085,7 +1085,7 @@ struct VistaArranque: View {
                 .listStyle(.inset)
                 .quickLookPreview($store.vistaRapida)
                 Divider()
-                Label("Desactivar no borra nada: el agente deja de arrancar hasta que lo vuelvas a activar. Lo de Apple no sale en la lista. Para ver los perfiles de todo el Mac, activa la Librería de root en Ajustes.",
+                Label("Desactivar no borra nada: el agente deja de arrancar hasta que lo vuelvas a activar. También sale como desactivado lo que apagaste en Ajustes › Ítems de inicio. Lo de Apple no sale en la lista. Para ver los perfiles de todo el Mac, activa la Librería de root en Ajustes.",
                       systemImage: "info.circle")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -1120,6 +1120,8 @@ struct FilaArranque: View {
             Group {
                 if let a = e.app {
                     Image(nsImage: store.icono(a.url)).resizable()
+                } else if let i = e.iconoPrograma {
+                    Image(nsImage: NSWorkspace.shared.icon(forFile: i)).resizable()
                 } else if e.tipo == .itemInicio && e.programaExiste {
                     Image(nsImage: NSWorkspace.shared.icon(forFile: e.url.path)).resizable()
                 } else {
@@ -1134,14 +1136,18 @@ struct FilaArranque: View {
                         Text("En marcha").font(.caption2.weight(.semibold)).foregroundColor(.green)
                     }
                     if !e.activo {
-                        Text("Desactivado").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                        Text(e.desactivadoEnAjustes ? "Desactivado en Ajustes" : "Desactivado")
+                            .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                            .help(e.desactivadoEnAjustes ? "Lo desactivaste en Ajustes › General › Ítems de inicio › Actividad en segundo plano" : "Desactivado con Sweeep (launchctl)")
                     }
-                    if e.app != nil && !e.seguro {
-                        Text("Probable").font(.caption2).foregroundStyle(.secondary)
-                            .help("Es del mismo fabricante que \(e.app!.nombreVisible), pero no está claro que sea de esa app")
+                    if !e.fabricante.isEmpty {
+                        Text("Compartido").font(.caption2).foregroundStyle(.secondary)
+                            .help("Es del fabricante de " + e.fabricante.joined(separator: ", ") + ". Lo usan todas sus apps (por ejemplo, para actualizarse).")
                     }
                 }
-                Text(e.tipo == .itemInicio ? Formato.ruta(e.url) : e.etiqueta)
+                Text(e.tipo == .itemInicio ? Formato.ruta(e.url)
+                     : e.fabricante.isEmpty ? e.etiqueta
+                     : "\(e.etiqueta) · de \(e.fabricante.joined(separator: ", "))")
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                     .textSelection(.enabled)
                 if !e.programaExiste {
