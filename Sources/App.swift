@@ -16,6 +16,15 @@ struct SweeepApp: App {
         .defaultSize(width: 1060, height: 720)
         .commands {
             CommandGroup(replacing: .newItem) {}
+            CommandMenu("Acciones") {
+                Button("Buscar app") { store.enfocarBusqueda() }
+                    .keyboardShortcut("f", modifiers: .command)
+                Button("Volver a buscar") { store.volverABuscar() }
+                    .keyboardShortcut("r", modifiers: .command)
+                Divider()
+                Button("Desinstalar o mover a la Papelera") { store.atajoBorrar() }
+                    .keyboardShortcut(.delete, modifiers: .command)
+            }
         }
 
         Settings {

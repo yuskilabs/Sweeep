@@ -12,7 +12,7 @@ final class Store: ObservableObject {
     static let shared = Store()
 
     enum Modo: String, CaseIterable, Identifiable {
-        case apps = "Apps", huerfanos = "Huérfanos", limpieza = "Limpieza", historial = "Historial"
+        case apps = "Apps", huerfanos = "Huérfanos", limpieza = "Limpieza", arranque = "Arranque", historial = "Historial"
         var id: String { rawValue }
     }
 
@@ -22,7 +22,7 @@ final class Store: ObservableObject {
     }
 
     enum Orden: String, CaseIterable, Identifiable {
-        case nombre = "Nombre", tamano = "Tamaño", uso = "Último uso"
+        case nombre = "Nombre", tamano = "Tamaño", total = "Con datos", uso = "Último uso"
         var id: String { rawValue }
     }
 
@@ -35,6 +35,7 @@ final class Store: ObservableObject {
     @Published var apps: [AppInfo] = []
     @Published var cargandoApps = false
     @Published var completandoApps = false
+    @Published var calculandoDatos = false
     @Published var busqueda = ""
     @Published var orden: Orden = .nombre
     @Published var filtro: Filtro = .todas
@@ -56,6 +57,13 @@ final class Store: ObservableObject {
     @Published var marcadosLimpieza: Set<String> = []
     @Published var buscandoLimpieza = false
     @Published var limpiezaBuscada = false
+
+    @Published var arranque: [ElementoArranque] = []
+    @Published var buscandoArranque = false
+    @Published var arranqueBuscado = false
+    @Published var cambiandoArranque: Set<String> = []
+    @Published var arranqueABorrar: ElementoArranque?
+    @Published var perfiles: [PerfilConfiguracion] = []
 
     @Published var historial: [EntradaHistorial] = []
     @Published var accesoTotal = true
@@ -119,6 +127,8 @@ final class Store: ObservableObject {
             break
         case .tamano:
             lista.sort { ($0.tamano ?? -1) > ($1.tamano ?? -1) }
+        case .total:
+            lista.sort { ($0.tamanoTotal ?? -1) > ($1.tamanoTotal ?? -1) }
         case .uso:
             lista.sort { ($0.ultimoUso ?? .distantPast) < ($1.ultimoUso ?? .distantPast) }
         }
@@ -168,6 +178,7 @@ final class Store: ObservableObject {
         case .huerfanos: titulo = "Restos huérfanos"
         case .limpieza: titulo = "Limpieza"
         case .historial: titulo = "Historial"
+        case .arranque: titulo = "Arranque"
         }
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         var t = "Sweeep \(version) · \(titulo) · \(Formato.fecha.string(from: Date()))\n"
@@ -222,6 +233,18 @@ final class Store: ObservableObject {
                 completas.forEach { porID[$0.id] = $0 }
                 self.apps = self.apps.map { porID[$0.id] ?? $0 }
                 self.completandoApps = false
+                self.calculandoDatos = true
+            }
+            // Tercera pasada: lo que ocupan sus datos en la Librería.
+            var datos: [String: Int64] = [:]
+            for a in completas { datos[a.id] = Apps.tamanoDatos(a, todas: completas) }
+            DispatchQueue.main.async {
+                self.apps = self.apps.map { a in
+                    var b = a
+                    if let d = datos[a.id] { b.tamanoDatos = d }
+                    return b
+                }
+                self.calculandoDatos = false
             }
         }
     }
@@ -369,6 +392,101 @@ final class Store: ObservableObject {
         }
     }
 
+    // MARK: - Atajos de teclado
+
+    @Published var pedirFocoBusqueda = 0
+    var focoPendiente = false
+
+    /// ⌘F: va a la lista de apps y pone el cursor en el buscador.
+    func enfocarBusqueda() {
+        modo = .apps
+        focoPendiente = true
+        pedirFocoBusqueda += 1
+    }
+
+    /// ⌘R: vuelve a buscar en la pestaña actual.
+    func volverABuscar() {
+        switch modo {
+        case .apps: if seleccionadas.isEmpty { cargarApps() } else { reanalizar() }
+        case .huerfanos: if !buscandoHuerfanos { buscarHuerfanos() }
+        case .limpieza: if !buscandoLimpieza { buscarLimpieza() }
+        case .arranque: if !buscandoArranque { buscarArranque() }
+        case .historial: break
+        }
+    }
+
+    /// ⌘⌫: pide confirmación para borrar lo marcado. Si se está escribiendo, borra el texto como siempre.
+    func atajoBorrar() {
+        if let t = NSApp.keyWindow?.firstResponder as? NSTextView {
+            t.deleteToBeginningOfLine(nil)
+            return
+        }
+        guard !borrando, !confirmando else { return }
+        switch modo {
+        case .apps, .huerfanos, .limpieza:
+            if modo == .apps && (analizando || seleccionadas.isEmpty) { return }
+            if !seleccionados(modo).isEmpty { pedirConfirmacion(modo) }
+        default: break
+        }
+    }
+
+    // MARK: - Arranque
+
+    func buscarArranque() {
+        buscandoArranque = true
+        let instaladas = apps
+        cola.async {
+            let completas = instaladas.map(Apps.completar)
+            let r = Arranque.listar(apps: completas)
+            let p = Perfiles.listar(recargar: true)
+            Log.write("arranque: \(r.count) elementos, \(p.count) perfiles")
+            DispatchQueue.main.async {
+                self.arranque = r
+                self.perfiles = p
+                self.buscandoArranque = false
+                self.arranqueBuscado = true
+            }
+        }
+    }
+
+    func cambiarArranque(_ e: ElementoArranque, activar: Bool) {
+        cambiandoArranque.insert(e.id)
+        cola.async {
+            let fallo = Arranque.cambiar(e, activar: activar)
+            DispatchQueue.main.async {
+                self.cambiandoArranque.remove(e.id)
+                if let fallo {
+                    self.mensaje = Mensaje(titulo: "No se pudo \(activar ? "activar" : "desactivar")", texto: "\(e.etiqueta): \(fallo).")
+                } else if let i = self.arranque.firstIndex(where: { $0.id == e.id }) {
+                    self.arranque[i].activo = activar
+                    if !activar { self.arranque[i].enMarcha = false }
+                }
+            }
+        }
+    }
+
+    /// Agentes y servicios: el plist va a la Papelera (se detiene antes). Ítems de inicio: se quitan de la lista.
+    func borrarArranque(_ e: ElementoArranque) {
+        if e.tipo == .itemInicio {
+            if e.activo && !ItemsInicio.borrar(e.etiqueta) {
+                mensaje = Mensaje(titulo: "No se pudo quitar", texto: "macOS no dejó quitar «\(e.etiqueta)» (revisa el permiso de Automatización para Eventos del Sistema).")
+                return
+            }
+            Arranque.olvidar(e.url.path)
+            arranque.removeAll { $0.id == e.id }
+            return
+        }
+        borrando = true
+        let r = Arranque.resto(e)
+        cola.async {
+            let res = Borrador.borrar([r], apps: [])
+            DispatchQueue.main.async {
+                self.terminarBorrado(res, modo: .arranque, nombre: "Arranque: \(e.nombre)")
+                if !res.movidos.isEmpty { self.arranque.removeAll { $0.id == e.id } }
+            }
+        }
+    }
+
     @Published var reconstruyendo = false
 
     func reconstruirAbrirCon() {
@@ -479,6 +597,8 @@ final class Store: ObservableObject {
         } else if m == .limpieza {
             limpieza.removeAll { movidos.contains($0.id) }
             marcadosLimpieza.subtract(movidos)
+        } else if m == .arranque {
+            // La lista la actualiza borrarArranque.
         } else {
             let borradas = apps.filter { movidos.contains($0.id) || !FileManager.default.fileExists(atPath: $0.url.path) }.map(\.id)
             apps.removeAll { borradas.contains($0.id) }

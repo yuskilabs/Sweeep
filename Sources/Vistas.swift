@@ -46,7 +46,7 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             BarraLateral()
-                .navigationSplitViewColumnWidth(min: 300, ideal: 320, max: 400)
+                .navigationSplitViewColumnWidth(min: 340, ideal: 360, max: 420)
         } detail: {
             VStack(spacing: 0) {
                 if !store.accesoTotal { AvisoAcceso() }
@@ -54,6 +54,7 @@ struct ContentView: View {
                 case .apps: DetalleApp()
                 case .huerfanos: VistaHuerfanos()
                 case .limpieza: VistaLimpieza()
+                case .arranque: VistaArranque()
                 case .historial: VistaHistorial()
                 }
             }
@@ -107,8 +108,7 @@ struct BarraLateral: View {
 
             if store.modo == .apps {
                 HStack(spacing: 6) {
-                    TextField("Buscar app", text: $store.busqueda)
-                        .textFieldStyle(.roundedBorder)
+                    CampoBusqueda()
                     Picker("", selection: $store.orden) {
                         ForEach(Store.Orden.allCases) { o in Text(o.rawValue).tag(o) }
                     }
@@ -149,6 +149,7 @@ struct BarraLateral: View {
                     .listStyle(.sidebar)
                 }
                 Text(store.completandoApps ? "Calculando tamaños y uso…"
+                     : store.calculandoDatos && store.orden == .total ? "Calculando lo que ocupan los datos…"
                      : store.filtro != .todas ? store.resumenFiltro
                      : "⌘ clic para elegir varias. También puedes arrastrar apps aquí o al Dock.")
                     .font(.caption)
@@ -159,6 +160,9 @@ struct BarraLateral: View {
             } else if store.modo == .limpieza {
                 TextoLateral(icono: "sparkles",
                              texto: "Cachés y registros de todas tus apps, e instaladores que ya no necesitas en Descargas. No toca ajustes ni datos.")
+            } else if store.modo == .arranque {
+                TextoLateral(icono: "power",
+                             texto: "Agentes, servicios e ítems de inicio de otras apps. Puedes desactivarlos sin borrarlos, verlos en el Finder o mandarlos a la Papelera.")
             } else if store.modo == .huerfanos {
                 TextoLateral(icono: "questionmark.folder",
                              texto: "Busca restos de apps que ya no están instaladas, por ejemplo las que borraste arrastrándolas a la Papelera.")
@@ -169,6 +173,25 @@ struct BarraLateral: View {
             BotonAjustes()
                 .padding(10)
         }
+    }
+}
+
+/// Buscador de apps. ⌘F pone el cursor aquí.
+struct CampoBusqueda: View {
+    @EnvironmentObject var store: Store
+    @FocusState private var enfocado: Bool
+
+    var body: some View {
+        TextField("Buscar app (⌘F)", text: $store.busqueda)
+            .textFieldStyle(.roundedBorder)
+            .focused($enfocado)
+            .onChange(of: store.pedirFocoBusqueda) { _ in enfocar() }
+            .onAppear { if store.focoPendiente { enfocar() } }
+    }
+
+    func enfocar() {
+        store.focoPendiente = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { enfocado = true }
     }
 }
 
@@ -219,6 +242,10 @@ struct FilaApp: View {
 
     var detalle: String {
         let t = app.tamano.map { Formato.tamano($0) } ?? "…"
+        if orden == .total {
+            let d = app.tamanoDatos.map { Formato.tamano($0) } ?? "…"
+            return "\(app.tamanoTotal.map { Formato.tamano($0) } ?? "…") en total · app \(t) + datos \(d)"
+        }
         return orden == .tamano ? "\(t) · \(Formato.uso(app.ultimoUso))" : "\(Formato.uso(app.ultimoUso)) · \(t)"
     }
 }
@@ -394,7 +421,7 @@ struct Cabecera: View {
     func lineaExtra(_ app: AppInfo) -> String {
         var partes: [String] = []
         if let t = app.teamID { partes.append("Team ID \(t)") }
-        if let s = app.tamano { partes.append(Formato.tamano(s)) }
+        if let s = app.tamano { partes.append(Formato.tamano(s) + (app.tamanoDatos.map { " + \(Formato.tamano($0)) de datos" } ?? "")) }
         partes.append(Formato.uso(app.ultimoUso))
         if Homebrew.ficha(app) != nil { partes.append("con ficha de Homebrew") }
         return partes.joined(separator: " · ")
@@ -978,6 +1005,193 @@ struct FilaHistorial: View {
                     .disabled(!restaurable || store.borrando)
                     .help(restaurable ? "Saca de la Papelera lo que movió Sweeep y lo deja donde estaba" : "Ya no está en la Papelera")
                 }
+            }
+        }
+    }
+}
+
+// MARK: - Arranque
+
+struct VistaArranque: View {
+    @EnvironmentObject var store: Store
+
+    var grupos: [(ElementoArranque.Tipo, [ElementoArranque])] {
+        let dic = Dictionary(grouping: store.arranque) { $0.tipo }
+        return dic.keys.sorted().map { t in
+            (t, dic[t]!.sorted { $0.nombre.localizedCaseInsensitiveCompare($1.nombre) == .orderedAscending })
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Arranque").font(.title2.bold())
+                    Text("Lo que se abre al iniciar sesión o se queda funcionando en segundo plano. Desactívalo sin borrarlo, o mándalo a la Papelera.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button { store.buscarArranque() } label: {
+                    Label("Volver a buscar", systemImage: "arrow.clockwise")
+                }
+                .controlSize(.large)
+                .disabled(store.buscandoArranque || store.cargandoApps)
+            }
+            .padding(16)
+            Divider()
+            if store.buscandoArranque || !store.arranqueBuscado {
+                Spacer()
+                ProgressView("Buscando agentes, servicios e ítems de inicio…")
+                Spacer()
+            } else if store.arranque.isEmpty && store.perfiles.isEmpty {
+                Spacer()
+                Text("No hay nada de otras apps que arranque solo.").foregroundStyle(.secondary)
+                Spacer()
+            } else {
+                List {
+                    ForEach(grupos, id: \.0) { g in
+                        Section {
+                            ForEach(g.1) { e in FilaArranque(e: e) }
+                        } header: {
+                            Label(g.0.titulo, systemImage: g.0.icono)
+                        }
+                    }
+                    if !store.perfiles.isEmpty {
+                        Section {
+                            ForEach(store.perfiles) { p in
+                                HStack(spacing: 10) {
+                                    Image(systemName: "checkmark.seal").resizable().scaledToFit()
+                                        .foregroundStyle(.secondary).padding(3).frame(width: 26, height: 26)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(p.nombre).lineLimit(1)
+                                        Text(p.organizacion.isEmpty ? p.identificador : "\(p.organizacion) · \(p.identificador)")
+                                            .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                                            .textSelection(.enabled)
+                                    }
+                                    Spacer()
+                                    Text(p.deSistema ? "Para todo el Mac" : "Tu usuario").font(.caption2).foregroundStyle(.secondary)
+                                    Button("Abrir Ajustes") {
+                                        if let u = URL(string: Perfiles.ajustesURL) { NSWorkspace.shared.open(u) }
+                                    }
+                                    .controlSize(.small)
+                                }
+                                .padding(.vertical, 2)
+                            }
+                        } header: {
+                            Label("Perfiles de configuración (se quitan en Ajustes)", systemImage: "checkmark.seal")
+                        }
+                    }
+                }
+                .listStyle(.inset)
+                .quickLookPreview($store.vistaRapida)
+                Divider()
+                Label("Desactivar no borra nada: el agente deja de arrancar hasta que lo vuelvas a activar. Lo de Apple no sale en la lista. Para ver los perfiles de todo el Mac, activa la Librería de root en Ajustes.",
+                      systemImage: "info.circle")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .onAppear { if !store.arranqueBuscado && !store.buscandoArranque && !store.cargandoApps { store.buscarArranque() } }
+        .confirmationDialog(store.arranqueABorrar.map { $0.tipo == .itemInicio ? "¿Quitar «\($0.nombre)» de los ítems de inicio?" : "¿Mover «\($0.etiqueta)» a la Papelera?" } ?? "",
+                            isPresented: Binding(get: { store.arranqueABorrar != nil }, set: { if !$0 { store.arranqueABorrar = nil } }),
+                            titleVisibility: .visible) {
+            Button(store.arranqueABorrar?.tipo == .itemInicio ? "Quitar" : "Mover a la Papelera", role: .destructive) {
+                if let e = store.arranqueABorrar { store.borrarArranque(e) }
+                store.arranqueABorrar = nil
+            }
+            Button("Cancelar", role: .cancel) { store.arranqueABorrar = nil }
+        } message: {
+            Text(store.arranqueABorrar?.tipo == .itemInicio
+                 ? "La app no se borra: solo deja de abrirse al iniciar sesión."
+                 : "Se detiene y su archivo va a la Papelera. Puedes devolverlo desde el Historial (volverá a arrancar al reiniciar).\(store.arranqueABorrar?.tipo.admin == true ? " Hará falta tu contraseña." : "")")
+        }
+    }
+}
+
+struct FilaArranque: View {
+    @EnvironmentObject var store: Store
+    let e: ElementoArranque
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Group {
+                if let a = e.app {
+                    Image(nsImage: store.icono(a.url)).resizable()
+                } else if e.tipo == .itemInicio && e.programaExiste {
+                    Image(nsImage: NSWorkspace.shared.icon(forFile: e.url.path)).resizable()
+                } else {
+                    Image(systemName: e.tipo.icono).resizable().scaledToFit().foregroundStyle(.secondary).padding(3)
+                }
+            }
+            .frame(width: 26, height: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(e.nombre).lineLimit(1)
+                    if e.enMarcha && e.activo {
+                        Text("En marcha").font(.caption2.weight(.semibold)).foregroundColor(.green)
+                    }
+                    if !e.activo {
+                        Text("Desactivado").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                    }
+                    if e.app != nil && !e.seguro {
+                        Text("Probable").font(.caption2).foregroundStyle(.secondary)
+                            .help("Es del mismo fabricante que \(e.app!.nombreVisible), pero no está claro que sea de esa app")
+                    }
+                }
+                Text(e.tipo == .itemInicio ? Formato.ruta(e.url) : e.etiqueta)
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    .textSelection(.enabled)
+                if !e.programaExiste {
+                    Label(e.tipo == .itemInicio ? "La app ya no existe" : "Su programa ya no existe: es un resto de una app borrada",
+                          systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption2).foregroundColor(.orange)
+                } else if e.tipo != .itemInicio, let p = e.programa {
+                    Text(Formato.ruta(URL(fileURLWithPath: p)))
+                        .font(.caption2).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                }
+            }
+            Spacer(minLength: 8)
+            if e.tipo.admin {
+                Image(systemName: "lock.fill").foregroundStyle(.secondary)
+                    .help("Es del sistema: hará falta tu contraseña")
+            }
+            if store.cambiandoArranque.contains(e.id) {
+                ProgressView().controlSize(.small)
+            }
+            Toggle("", isOn: Binding(get: { e.activo }, set: { store.cambiarArranque(e, activar: $0) }))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .disabled(store.cambiandoArranque.contains(e.id) || (!e.activo && !e.programaExiste && e.tipo == .itemInicio))
+                .help(e.activo ? "Desactivar (no borra nada)" : "Volver a activar")
+            Button { NSWorkspace.shared.activateFileViewerSelecting([e.url]) } label: {
+                Image(systemName: "magnifyingglass")
+            }
+            .buttonStyle(.borderless)
+            .help(e.tipo == .itemInicio ? "Mostrar la app en el Finder" : "Mostrar su archivo en el Finder")
+            .disabled(!FileManager.default.fileExists(atPath: e.url.path))
+            Button { store.arranqueABorrar = e } label: {
+                Image(systemName: "trash")
+            }
+            .buttonStyle(.borderless)
+            .help(e.tipo == .itemInicio ? "Quitar de los ítems de inicio (la app no se borra)" : "Mover a la Papelera")
+            .disabled(store.borrando)
+        }
+        .padding(.vertical, 2)
+        .contextMenu {
+            Button("Mostrar en el Finder") { NSWorkspace.shared.activateFileViewerSelecting([e.url]) }
+            if e.tipo != .itemInicio {
+                Button("Vista rápida") { store.vistaRapida = e.url }
+            }
+            Button("Copiar ruta") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(e.url.path, forType: .string)
+            }
+            if let a = e.app {
+                Button("Ver \(a.nombreVisible) en Apps") { store.modo = .apps; store.seleccionadas = [a.id] }
             }
         }
     }

@@ -21,11 +21,14 @@ Desinstalador sencillo para macOS. Borra una app y **todos** sus restos: contene
 - **Nunca borra nada del todo**: todo va a la Papelera. Lo que es del sistema se mueve con una sola petición de contraseña.
 - **Restablecer**: borra solo los datos y ajustes; la app se queda instalada como recién instalada.
 - **Menú contextual del Finder**: clic derecho sobre una app › Sweeep › Desinstalar o Restablecer (extensión Finder Sync, se activa o desactiva en Ajustes).
-- **Varias apps a la vez** (⌘ clic en la lista) y lista ordenable por nombre, tamaño o último uso.
+- **Varias apps a la vez** (⌘ clic en la lista) y lista ordenable por nombre, tamaño, tamaño con datos o último uso.
 - **Apps solo para Intel**: las marca con «Intel» y avisa de que dejarán de abrirse a partir de macOS 28, cuando Apple retire Rosetta. Con el filtro de la lista puedes ver solo esas, o solo las que llevas **3 meses sin usar**, con lo que ocupan en total.
 - **Apps duplicadas**: detecta la misma app en varios sitios (también copias sueltas en Descargas o el Escritorio). Al quitar una copia, sus datos y ajustes se dejan sin marcar porque los sigue usando la otra.
 - **Clic derecho en cada resto**: vista rápida (también con doble clic), mostrar en el Finder (o la lupa de la fila), copiar ruta y «No tocar nunca».
 - **Copiar lista**: copia los restos como texto, con rutas, tamaños y lo que está marcado.
+- **Pestaña Arranque**: todo lo que se abre al iniciar sesión o se queda funcionando en segundo plano (ítems de inicio, agentes y servicios de otras apps), con su app. Cada uno tiene un interruptor para desactivarlo sin borrarlo, la lupa para verlo en el Finder y la papelera. Avisa de los que apuntan a un programa que ya no existe. También enseña los **perfiles de configuración** instalados, con un botón a Ajustes.
+- **Tamaño real**: la lista se puede ordenar por «Con datos», que suma a la app lo que ocupan sus datos, contenedores y cachés.
+- **Atajos de teclado**: ⌘F busca una app, ⌘R vuelve a buscar y ⌘⌫ desinstala o mueve a la Papelera lo marcado (siempre con confirmación).
 - **Quita la app del Dock** al desinstalarla.
 - **Devolver a su sitio** desde el Historial, mientras siga en la Papelera.
 - **Exclusiones**: carpetas o archivos que Sweeep no tocará nunca.

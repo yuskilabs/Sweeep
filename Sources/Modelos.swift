@@ -143,6 +143,8 @@ struct AppInfo: Identifiable, Hashable {
     var tamano: Int64?
     var ultimoUso: Date?
     var arquitectura: Arquitectura = .desconocida
+    var tamanoDatos: Int64?      // datos, contenedores y cachés en la Librería (aproximado)
+    var tamanoTotal: Int64? { tamano.map { $0 + (tamanoDatos ?? 0) } }
 }
 
 /// Para qué procesador está compilado el ejecutable principal.

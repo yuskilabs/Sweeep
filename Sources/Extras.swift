@@ -508,6 +508,19 @@ enum Sistema {
             r.ajustesURL = ajustesVPN
             res.append(r)
         }
+        // Perfiles de configuración de la app (por identificador o por el nombre del fabricante)
+        for p in Perfiles.listar() {
+            let lid = p.identificador.lowercased()
+            guard h.ids.contains(where: { lid == $0 || lid.hasPrefix($0 + ".") }) || (!h.prefijo.isEmpty && lid.hasPrefix(h.prefijo)) else { continue }
+            var r = Resto(url: URL(fileURLWithPath: "/perfil/" + p.id), categoria: .sistema, confianza: .seguro,
+                          motivo: "Perfil de configuración")
+            r.titulo = "Perfil «\(p.nombre)»"
+            r.detalle = p.organizacion.isEmpty ? p.identificador : "\(p.organizacion) · \(p.identificador)"
+            r.soloInfo = true
+            r.aviso = "Quítalo en Ajustes del Sistema › General › Gestión de dispositivos"
+            r.ajustesURL = Perfiles.ajustesURL
+            res.append(r)
+        }
         return res
     }
 }

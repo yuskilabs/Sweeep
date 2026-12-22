@@ -1,6 +1,6 @@
 # Sweeep: estado del proyecto
 
-Última actualización: 20/12/2026 · versión: **2.3**
+Última actualización: 20/12/2026 · versión: **2.4**
 
 ## Qué es
 
@@ -54,7 +54,7 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - Nombre: «Sweep» está muy usado por otros limpiadores de Mac; «Sweeep» (tres e) estaba prácticamente libre.
 - Menú del Finder: una sola entrada «Sweeep» con el logo y submenú Desinstalar / Restablecer (extensión Finder Sync; se activa o desactiva en Ajustes con `pluginkit`). El icono del menú es el de la app (con recuadro) a 18 pt, en versión clara u oscura según el modo, con una marca simplificada para tamaños pequeños (`Resources/MenuClaro.png` / `MenuOscuro.png`).
 
-## Funciones actuales (2.3)
+## Funciones actuales (2.4)
 
 - Desinstalar y Restablecer (borra datos y ajustes; deja la app), para una o varias apps.
 - Búsqueda en la Librería del usuario y del sistema, `/private/var/folders`, `/Users/Shared`, recibos .pkg, enlaces de terminal, iCloud Drive (sin marcar), permisos TCC, fichas de Homebrew, extensiones del sistema/red y VPN (informativas) y Librería de root (opcional, con contraseña).
@@ -67,11 +67,16 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - Apps solo para Intel (2.2): `Apps.arquitectura` lee la cabecera Mach-O del ejecutable principal (universal o de un solo procesador); solo x86_64 = «Intel». Etiqueta naranja en la lista, aviso en la cabecera (Rosetta deja de funcionar en general a partir de macOS 28; macOS 27 es el último con Rosetta completo) y enlace en la pantalla inicial. Filtro de la lista (botón de embudo junto al orden): Todas / Solo Intel / Sin usar en 3 meses (sin fecha de uso cuenta como sin usar), con número de apps y tamaño total al pie.
 - Apps duplicadas (2.3): mismo Bundle ID en varias rutas (`Store.duplicadas`). `Apps.instaladas` mira también el primer nivel de Descargas y Escritorio, pero solo añade apps que ya están en Aplicaciones. Filtro «Duplicadas», etiqueta en la fila y aviso en la cabecera con «Ver la otra». Al analizar una copia con otra instalada sin seleccionar, todo lo que no es la propia .app sale Compartido y con aviso (sin marcar), porque `Buscador.restos` no considera «otras» las apps con el mismo Bundle ID.
 - Menú del clic derecho en los restos (2.3): Vista rápida (`quickLookPreview`, también doble clic), Mostrar en el Finder, Copiar ruta y «No tocar nunca» (añade a exclusiones y lo quita de la lista). La lupa de cada fila ya existía.
+- Pestaña Arranque (2.4, `Sources/Arranque.swift` + `VistaArranque` en Vistas): ítems de inicio (System Events), `~/Library/LaunchAgents`, `/Library/LaunchAgents` y `/Library/LaunchDaemons` sin `com.apple.*`, con su app (programa dentro de la app, etiqueta de la app o prefijo del Bundle ID = seguro; mismo fabricante = «Probable»), «En marcha» (`launchctl list`), desactivado (`launchctl print-disabled gui/UID` y `system`) y aviso si el programa ya no existe. Interruptor: agentes con `launchctl disable/enable gui/UID/etiqueta` + bootout/bootstrap; servicios igual en `system/` como administrador; ítems de inicio se quitan y Sweeep guarda nombre y ruta (`itemsInicioDesactivados` en UserDefaults) para volver a añadirlos. Papelera: plist a la Papelera con `Borrador` (se detiene antes) y entrada en el Historial; en ítems de inicio solo se quitan (la app no se toca). Se busca sola al abrir la pestaña.
+- Perfiles de configuración (2.4): `profiles show -type configuration -output stdout-xml` como usuario y, si está activada la Librería de root, también como administrador (perfiles de todo el Mac). Sección informativa en Arranque con botón a Ajustes y resto informativo en el análisis de la app si el identificador coincide (en `Sistema.restos`).
+- Tamaño con datos (2.4): tercera pasada al cargar apps (`Apps.tamanoDatos`): carpetas con su Bundle ID en Containers, Application Scripts, Application Support, Caches, HTTPStorages, WebKit, Saved Application State, Preferences y Logs; las de su nombre si ninguna otra app se llama igual; y sus Group Containers no compartidos. Orden «Con datos» y en la cabecera «X + Y de datos». Es una estimación; el análisis completo encuentra más.
+- Atajos (2.4, menú Acciones): ⌘F buscador de apps (`@FocusState` en `CampoBusqueda`), ⌘R volver a buscar en la pestaña actual, ⌘⌫ confirmar borrado de lo marcado (si hay un campo de texto activo, borra el texto como siempre).
 - Copiar lista (2.3): botón en la barra inferior; texto con ☑/☐, ruta, tamaño y motivo, agrupado por categoría o dueño.
 - Registro en `~/Library/Logs/Sweeep.log`.
 
 ## Historial
 
+- 2.4: pestaña Arranque (interruptor, Finder y Papelera), perfiles de configuración, orden por tamaño con datos y atajos ⌘F, ⌘R y ⌘⌫. Barra lateral algo más ancha para las cinco pestañas.
 - 2.3: apps duplicadas (con datos protegidos para la copia que se queda), menú del clic derecho en los restos con vista rápida y exclusión, y «Copiar lista».
 - 2.2: apps solo para Intel marcadas y con aviso de macOS 28; filtro de la lista «Solo Intel» y «Sin usar en 3 meses» con total al pie.
 - 1.0: desinstalador completo y huérfanos.
@@ -93,6 +98,8 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - 1.4.2: botón «Cerrar y limpiar» en Limpieza para apps abiertas (cierra la app, mueve ese elemento a la Papelera y la vuelve a abrir). El desinstalador y Restablecer ya cerraban la app antes desde la 1.0/1.1.
 
 ## Pendiente de comprobar en el Mac
+
+- 2.4: Arranque (que desactivar/activar agentes y servicios funcione y se mantenga tras reiniciar; quitar y volver a añadir ítems de inicio; Papelera y devolver desde el Historial), perfiles (salida de `profiles` como usuario), «Con datos», atajos y que las cinco pestañas quepan en la barra lateral.
 
 - 2.3: duplicadas (prueba con una copia en Descargas), que al quitar una copia los datos salgan sin marcar, vista rápida (clic derecho y doble clic, sin que el doble clic moleste al marcar), «No tocar nunca» y «Copiar lista».
 

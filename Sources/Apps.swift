@@ -141,6 +141,36 @@ enum Apps {
         return r
     }
 
+    /// Lo que ocupan sus datos en la Librería: carpetas con su Bundle ID o su nombre (no los grupos compartidos
+    /// con otras apps). Es una estimación rápida para ordenar la lista; el análisis completo encuentra más.
+    static func tamanoDatos(_ a: AppInfo, todas: [AppInfo]) -> Int64 {
+        let lib = home.appendingPathComponent("Library")
+        let bid = a.bundleID
+        var rutas: Set<String> = []
+        func add(_ r: String) { rutas.insert(lib.appendingPathComponent(r).path) }
+        add("Containers/\(bid)")
+        add("Application Scripts/\(bid)")
+        add("Application Support/\(bid)")
+        add("Caches/\(bid)")
+        add("HTTPStorages/\(bid)")
+        add("WebKit/\(bid)")
+        add("Saved Application State/\(bid).savedState")
+        add("Preferences/\(bid).plist")
+        add("Logs/\(bid)")
+        // Carpetas con el nombre de la app, si ninguna otra app instalada se llama igual.
+        let nombre = a.nombreBundle.isEmpty ? a.nombre : a.nombreBundle
+        if nombre.count >= 3 && !todas.contains(where: { $0.id != a.id && ($0.nombreBundle == nombre || $0.nombre == nombre) }) {
+            add("Application Support/\(nombre)")
+            add("Caches/\(nombre)")
+            add("Logs/\(nombre)")
+        }
+        // Grupos de la app que no comparte con otra app instalada.
+        for g in a.grupos where !todas.contains(where: { $0.id != a.id && $0.grupos.contains(g) }) {
+            add("Group Containers/\(g)")
+        }
+        return rutas.reduce(Int64(0)) { t, r in fm.fileExists(atPath: r) ? t + Buscador.tamano(URL(fileURLWithPath: r)) : t }
+    }
+
     static func firma(_ u: URL) -> (team: String?, grupos: [String]) {
         var code: SecStaticCode?
         guard SecStaticCodeCreateWithPath(u as CFURL, SecCSFlags(), &code) == errSecSuccess, let code else { return (nil, []) }
