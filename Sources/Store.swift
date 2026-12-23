@@ -545,17 +545,20 @@ final class Store: ObservableObject {
         }
     }
 
-    @Published var reconstruyendo = false
+    // MARK: - Reparaciones
 
-    func reconstruirAbrirCon() {
-        reconstruyendo = true
+    @Published var reparando: Reparacion?
+    @Published var repararPedido: Reparacion?      // esperando confirmación
+
+    func reparar(_ r: Reparacion) {
+        guard reparando == nil else { return }
+        reparando = r
         cola.async {
-            let ok = AbrirCon.reconstruir()
+            let (ok, texto) = r.hacer()
+            Log.write("reparar \(r.rawValue): \(ok ? "bien" : "no")")
             DispatchQueue.main.async {
-                self.reconstruyendo = false
-                self.mensaje = Mensaje(titulo: ok ? "Hecho" : "No se pudo",
-                                       texto: ok ? "Se ha reconstruido la lista de «Abrir con». El Finder se ha reiniciado; si aún ves apps borradas, reinicia el Mac."
-                                                 : "macOS no dejó reconstruir la lista de «Abrir con». Mira ~/Library/Logs/Sweeep.log.")
+                self.reparando = nil
+                self.mensaje = Mensaje(titulo: ok ? "Hecho" : "No se ha hecho", texto: texto)
             }
         }
     }

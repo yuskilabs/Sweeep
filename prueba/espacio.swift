@@ -1,6 +1,5 @@
 import SwiftUI
 import AppKit
-setbuf(stdout, nil)
 let fm = FileManager.default
 let casa = AnalisisEspacio.home
 // Árbol de prueba
@@ -24,7 +23,7 @@ ok(AnalisisEspacio.intocable("/Volumes/Disco/pelis") == nil, "disco externo")
 // Cancelar
 let c = AnalisisEspacio(); c.cancelar(); ok(c.recorrer("/") { _, _, _ in } == nil, "cancelar")
 // Pantallas y borrado de verdad con la interfaz
-abrirVentana()
+arrancar {
 Store.shared.modo = .espacio
 let e = EspacioStore.shared
 captura("espacio-inicio")
@@ -41,4 +40,4 @@ Store.shared.borrarConfirmado(); esperar(20) { !Store.shared.borrando }
 ok(!fm.fileExists(atPath: prueba + "/grande.bin") && e.grandes.isEmpty && e.marcados.isEmpty && e.raiz!.tamano < 1000, "movido a la Papelera y descontado")
 print(Store.shared.mensaje?.texto ?? "-"); Store.shared.mensaje = nil
 ok(Store.shared.historial.last?.app == "Espacio", "queda en el Historial")
-print(fallos == 0 ? "TODO BIEN" : "\(fallos) FALLOS"); exit(fallos == 0 ? 0 : 1)
+}

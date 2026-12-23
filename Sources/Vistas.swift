@@ -158,7 +158,7 @@ struct BarraLateral: View {
                     .padding(.top, 6)
             } else if store.modo == .limpieza {
                 TextoLateral(icono: "sparkles",
-                             texto: "Cachés y registros de todas tus apps, e instaladores que ya no necesitas en Descargas. No toca ajustes ni datos.")
+                             texto: "Cachés y registros de tus apps, herramientas de desarrollo e IA, instaladores y descargas a medias. No toca ajustes ni datos.")
             } else if store.modo == .espacio {
                 TextoLateral(icono: "chart.bar.xaxis",
                              texto: "Las cachés vuelven a crecer. Lo que de verdad libera espacio son las carpetas y los archivos grandes que ya no usas.")
@@ -954,15 +954,29 @@ struct VistaLimpieza: View {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Limpieza").font(.title2.bold())
-                    Text("Cachés y registros de todas tus apps, e instaladores (.dmg, .pkg, .zip) olvidados en Descargas.")
+                    Text("Cachés, registros, instaladores olvidados y descargas a medias. Lo que cuesta recuperar sale sin marcar.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button { store.reconstruirAbrirCon() } label: {
-                    Label("Arreglar «Abrir con»", systemImage: "arrow.triangle.2.circlepath")
+                if store.reparando != nil { ProgressView().controlSize(.small) }
+                Menu {
+                    ForEach(Reparacion.allCases) { r in
+                        Button { store.repararPedido = r } label: { Label(r.rawValue, systemImage: r.icono) }
+                    }
+                } label: {
+                    Label("Reparar", systemImage: "wrench.and.screwdriver")
                 }
-                .help("Quita de «Abrir con» las apps borradas y las repetidas. No borra nada; reinicia el Finder.")
-                .disabled(store.reconstruyendo)
+                .fixedSize()
+                .help("Arreglos concretos de macOS: «Abrir con», iconos, Vista rápida y Spotlight")
+                .disabled(store.reparando != nil || store.borrando)
+                .confirmationDialog(store.repararPedido?.rawValue ?? "",
+                                    isPresented: Binding(get: { store.repararPedido != nil }, set: { if !$0 { store.repararPedido = nil } }),
+                                    titleVisibility: .visible, presenting: store.repararPedido) { r in
+                    Button("Reparar") { store.reparar(r) }
+                    Button("Cancelar", role: .cancel) {}
+                } message: { r in
+                    Text(r.explicacion)
+                }
                 Button { store.buscarLimpieza() } label: {
                     Label(store.limpiezaBuscada ? "Volver a buscar" : "Buscar", systemImage: "magnifyingglass")
                 }

@@ -7,16 +7,18 @@ func esperar(_ s: Double, hasta: () -> Bool = { false }) {
     while Date() < f && !hasta() { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
 }
 var ventana: NSWindow!
-func abrirVentana(oscuro: Bool = true) {
-    print("abriendo ventana")
-    _ = NSApplication.shared
-    NSApp.setActivationPolicy(.regular)
-    NSApp.appearance = NSAppearance(named: oscuro ? .darkAqua : .aqua)
-    ventana = NSWindow(contentRect: NSRect(x: 40, y: 60, width: 1060, height: 720), styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-    ventana.contentView = NSHostingView(rootView: ContentView().environmentObject(Store.shared).environmentObject(Ajustes.shared))
-    ventana.makeKeyAndOrderFront(nil)
-    NSApp.activate(ignoringOtherApps: true)
-    esperar(2)
+/// Arranca la app de verdad y lanza las pruebas con su ventana ya abierta.
+func arrancar(oscuro: Bool = true, _ pruebas: @escaping () -> Void) {
+    setbuf(stdout, nil)
+    Timer.scheduledTimer(withTimeInterval: 3, repeats: false) { _ in
+        NSApp.appearance = NSAppearance(named: oscuro ? .darkAqua : .aqua)
+        NSApp.activate(ignoringOtherApps: true)
+        ventana = NSApp.windows.first { $0.isVisible && $0.frame.width > 500 }
+        ok(ventana != nil, "ventana abierta")
+        pruebas()
+        print(fallos == 0 ? "TODO BIEN" : "\(fallos) FALLOS"); exit(fallos == 0 ? 0 : 1)
+    }
+    SweeepApp.main()
 }
 func captura(_ nombre: String) {
     print("capturando \(nombre)")
