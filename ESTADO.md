@@ -1,6 +1,6 @@
 # Sweeep: estado del proyecto
 
-Última actualización: 23/12/2026 · versión: **2.5**
+Última actualización: 23/12/2026 · versión: **2.5.1**
 
 ## Qué es
 
@@ -22,7 +22,7 @@ Versiones: cambio muy pequeño → tercer número (1.2.1); mediano → segundo (
 
 ## Firma
 
-El 23/12 se propuso pasar al certificado nuevo «Yuskilabs», el mismo que DayLux (antes BrilloSolar): el usuario cambia los dos secretos y el flujo toma el nombre del propio certificado. Al cambiarlo hay que volver a dar los permisos una vez. Certificado hasta entonces: el de BrilloSolar (nombre común «BrilloSolar Yuskilabs», válido hasta 2046). Secretos del repositorio: `SIGN_P12` y `SIGN_P12_PASSWORD` (los puso el usuario a mano; Claude no puede crearlos). El certificado público está en `assets/firma-yuskilabs.cer.pem`. Sin los secretos se firma ad hoc y el Acceso total al disco se pierde en cada versión. La extensión se firma primero, con `FinderExt/Finder.entitlements` (sandbox).
+Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). Desde la 2.5.1 es uno nuevo a nombre de «Yuskilabs»; hasta la 2.5 se usó «BrilloSolar Yuskilabs». Secretos del repositorio: `SIGN_P12` y `SIGN_P12_PASSWORD` (los pone el usuario a mano; Claude no puede crearlos ni verlos). `compilar.yml` toma el nombre y la parte pública del propio certificado, así que cambiar los secretos no obliga a tocar nada más. Al cambiar de certificado, macOS trata la app como distinta y hay que volver a dar los permisos una vez. Sin los secretos se firma ad hoc y el Acceso total al disco se pierde en cada versión. La extensión se firma primero, con `FinderExt/Finder.entitlements` (sandbox).
 
 ## Estructura del código
 
@@ -81,6 +81,7 @@ El 23/12 se propuso pasar al certificado nuevo «Yuskilabs», el mismo que DayLu
 
 ## Historial
 
+- 2.5.1: firma con el certificado nuevo «Yuskilabs» (hay que volver a dar los permisos una vez).
 - 2.5: Arranque distingue los plist sin programa («No arranca nada», interruptor apagado y bloqueado), que salían como «Desactivado en Ajustes» (los keystone antiguos de Google). Pestaña Extensiones, ficha de seguridad, carpetas de apps y plazo de «sin usar». Pestañas en dos filas. Arranque ya no se queda cargando si se abre antes de leer las apps.
 - 2.4.1: Arranque ya no atribuye a una app lo que solo es del mismo fabricante (el actualizador de Google salía como «Gemini»): sale con el nombre de su .app/.bundle, su icono y «Compartido · de Chrome, Gemini». El interruptor lee también lo desactivado en Ajustes › Ítems de inicio › Actividad en segundo plano (no queda en `print-disabled`): activo = sin desactivar con launchctl **y** cargado (`launchctl list` para agentes, `launchctl print system/etiqueta` para servicios). Si al activar macOS no lo carga, se avisa y se abre ese panel.
 - 2.4: pestaña Arranque (interruptor, Finder y Papelera), perfiles de configuración, orden por tamaño con datos y atajos ⌘F, ⌘R y ⌘⌫. Barra lateral algo más ancha para las cinco pestañas.
