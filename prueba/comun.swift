@@ -2,27 +2,29 @@ import SwiftUI
 import AppKit
 var fallos = 0
 func ok(_ c: Bool, _ t: String) { print(c ? "ok   " : "FALLO", t); if !c { fallos += 1 } }
-func esperar(_ s: Double, hasta: () -> Bool = { false }) {
+/// Espera sin bloquear: con un bucle anidado, las listas de SwiftUI se quedan colgadas (cosa de la prueba, no de la app).
+@MainActor func esperar(_ s: Double, hasta: () -> Bool = { false }) async {
     let f = Date().addingTimeInterval(s)
-    while Date() < f && !hasta() { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+    while Date() < f && !hasta() { try? await Task.sleep(nanoseconds: 50_000_000) }
 }
 var ventana: NSWindow!
 /// Arranca la app de verdad y lanza las pruebas con su ventana ya abierta.
-func arrancar(oscuro: Bool = true, _ pruebas: @escaping () -> Void) {
+func arrancar(oscuro: Bool = true, _ pruebas: @escaping @MainActor () async -> Void) {
     setbuf(stdout, nil)
-    Timer.scheduledTimer(withTimeInterval: 3, repeats: false) { _ in
+    Task { @MainActor in
+        await esperar(3)
         NSApp.appearance = NSAppearance(named: oscuro ? .darkAqua : .aqua)
         NSApp.activate(ignoringOtherApps: true)
         ventana = NSApp.windows.first { $0.isVisible && $0.frame.width > 500 }
         ok(ventana != nil, "ventana abierta")
-        pruebas()
+        await pruebas()
         print(fallos == 0 ? "TODO BIEN" : "\(fallos) FALLOS"); exit(fallos == 0 ? 0 : 1)
     }
     SweeepApp.main()
 }
-func captura(_ nombre: String) {
+@MainActor func captura(_ nombre: String) async {
     print("capturando \(nombre)")
-    esperar(1)
+    await esperar(1)
     let png = "/tmp/\(nombre).png", jpg = "/tmp/\(nombre).jpg"
     Buscador.ejecutar("/usr/bin/perl", ["-e", "alarm 8; exec @ARGV", "/usr/sbin/screencapture", "-x", "-o", "-l\(ventana.windowNumber)", png])
     if !FileManager.default.fileExists(atPath: png) {

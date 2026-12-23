@@ -33,9 +33,9 @@ app("Rota", "com.rota.rota", "1.0", "https://no-existe.invalid/appcast.xml")
 
 arrancar {
     let s = Store.shared, n = NovedadesStore.shared
-    esperar(30) { !s.cargandoApps }
-    s.modo = .actualizaciones; captura("novedades-inicio")
-    let t = Date(); n.buscar(s.apps); esperar(120) { !n.buscando }
+    await esperar(30) { !s.cargandoApps }
+    s.modo = .actualizaciones; await captura("novedades-inicio")
+    let t = Date(); n.buscar(s.apps); await esperar(120) { !n.buscando }
     print("tardó \(Int(Date().timeIntervalSince(t))) s")
     for a in n.resultado.nuevas { print("   ", a.app.nombreVisible, a.app.version, "→", a.nueva, "|", a.origen, "|", a.destino?.absoluteString ?? "-") }
     print("al día \(n.resultado.alDia); sin fuente: \(n.resultado.sinFuente.map(\.nombreVisible)); sin respuesta: \(n.resultado.sinRespuesta.map(\.nombreVisible))")
@@ -45,5 +45,5 @@ arrancar {
     ok(nueva("VLC") == nil, "VLC al día"); ok(n.resultado.sinFuente.contains { $0.nombreVisible == "Desconocida" }, "sin fuente a la vista")
     ok(n.resultado.sinRespuesta.contains { $0.nombreVisible == "Rota" }, "sin respuesta a la vista")
     ok(n.resultado.nuevas.count + n.resultado.alDia + n.resultado.sinFuente.count + n.resultado.sinRespuesta.count == n.total, "no se pierde ninguna")
-    n.verSinFuente = true; captura("novedades")
+    n.verSinFuente = true; await captura("novedades")
 }

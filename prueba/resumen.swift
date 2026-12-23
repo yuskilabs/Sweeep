@@ -14,9 +14,9 @@ crear("Music/b.mp3", datos(3, 5)); crear("Music/b 2.mp3", datos(3, 5))
 
 arrancar {
     let s = Store.shared, d = DuplicadosStore.shared
-    esperar(30) { !s.cargandoApps }
-    s.modo = .espacio; EspacioStore.shared.vista = .duplicados; captura("dup-inicio")
-    d.buscar(); esperar(60) { !d.buscando }
+    await esperar(30) { !s.cargandoApps }
+    s.modo = .espacio; EspacioStore.shared.vista = .duplicados; await captura("dup-inicio")
+    d.buscar(); await esperar(60) { !d.buscando }
     for g in d.grupos { print("   ", Formato.tamano(g.tamano), Formato.tamano(g.sobra), g.copias.map { Formato.ruta(URL(fileURLWithPath: $0.ruta)) + " #\($0.clon)" }) }
     func grupo(_ r: String) -> GrupoDuplicados? { d.grupos.first { $0.copias.contains { $0.ruta == casa + "/" + r } } }
     let g = grupo("Documents/clase.mp4")
@@ -27,25 +27,25 @@ arrancar {
     let v = d.grupos.first { $0.copias.contains { $0.ruta.contains("viaje copia") } }
     ok(v?.copias.count == 2 && v?.sobra == 0, "clon del Finder: comparte espacio, y el enlace duro no cuenta")
     ok(d.marcados.isEmpty, "nada marcado")
-    captura("dup-lista")
+    await captura("dup-lista")
     // Nunca se pueden marcar todas
     for c in g!.copias { d.marcar(c, g!, true) }
     ok(d.marcados.count == 2, "siempre queda una sin marcar")
-    d.marcados = []; d.marcarCopias(d.grupos); captura("dup-marcados")
+    d.marcados = []; d.marcarCopias(d.grupos); await captura("dup-marcados")
     ok(s.seleccionados(.espacio).count == d.grupos.reduce(0) { $0 + $1.copias.count - 1 }, "marcar todas las copias")
     // La copia que se conserva cambia antes de borrar: ese grupo no se toca
     let b = grupo("Music/b.mp3")!; try! Data([1, 2]).write(to: URL(fileURLWithPath: b.copias[0].ruta))
-    s.pedirConfirmacion(.espacio); s.confirmando = false; s.borrarConfirmado(); esperar(30) { !s.borrando }
+    s.pedirConfirmacion(.espacio); s.confirmando = false; s.borrarConfirmado(); await esperar(30) { !s.borrando }
     print(s.mensaje?.texto ?? "-"); s.mensaje = nil
     ok(fm.fileExists(atPath: b.copias[1].ruta), "grupo cambiado, sin tocar")
     ok(fm.fileExists(atPath: g!.copias[0].ruta) && !fm.fileExists(atPath: g!.copias[1].ruta) && !fm.fileExists(atPath: g!.copias[2].ruta), "queda una de tres")
     ok(s.historial.last?.app == "Archivos duplicados", "Historial")
-    s.restaurar(s.historial.last!); esperar(20) { !s.borrando }; ok(fm.fileExists(atPath: g!.copias[2].ruta), "devolver"); s.mensaje = nil
-    esperar(30) { !s.cargandoApps }
+    s.restaurar(s.historial.last!); await esperar(20) { !s.borrando }; ok(fm.fileExists(atPath: g!.copias[2].ruta), "devolver"); s.mensaje = nil
+    await esperar(30) { !s.cargandoApps }
     // Resumen
-    s.modo = .resumen; captura("resumen-inicio")
-    s.revisarTodo(); esperar(1); captura("resumen-buscando")
-    esperar(110) { !s.buscandoLimpieza && !s.buscandoHuerfanos && !s.buscandoArranque && !NovedadesStore.shared.buscando }
+    s.modo = .resumen; await captura("resumen-inicio")
+    s.revisarTodo(); await esperar(1); await captura("resumen-buscando")
+    await esperar(110) { !s.buscandoLimpieza && !s.buscandoHuerfanos && !s.buscandoArranque && !NovedadesStore.shared.buscando }
     ok(s.limpiezaBuscada && s.huerfanosBuscados && s.arranqueBuscado && NovedadesStore.shared.buscado, "todo revisado")
-    captura("resumen"); NSApp.appearance = NSAppearance(named: .aqua); captura("resumen-claro")
+    await captura("resumen"); NSApp.appearance = NSAppearance(named: .aqua); await captura("resumen-claro")
 }

@@ -27,10 +27,10 @@ try! "{\"mcpServers\":{\"b\":{\"command\":\"\\/Applications\\/Borrada.app\\/Cont
 
 arrancar {
     let s = Store.shared
-    esperar(30) { !s.cargandoApps }
+    await esperar(30) { !s.cargandoApps }
     ok(s.apps.contains { $0.bundleID == "com.prueba.foo" }, "app de prueba en la lista")
-    s.modo = .limpieza; captura("limpieza-inicio")
-    s.buscarLimpieza(); esperar(90) { !s.buscandoLimpieza }
+    s.modo = .limpieza; await captura("limpieza-inicio")
+    s.buscarLimpieza(); await esperar(90) { !s.buscandoLimpieza }
     let l = s.limpieza
     for r in l.sorted(by: { ($0.dueno ?? "") < ($1.dueno ?? "") }) { print("   ", s.marcadosLimpieza.contains(r.id) ? "[x]" : "[ ]", r.dueno ?? "-", "|", r.titulo ?? "-", "|", Formato.ruta(r.url), "|", Formato.tamano(r.tamano), "|", r.detalle ?? "") }
     func hay(_ r: String) -> Resto? { l.first { $0.url.path == casa + "/" + r } }
@@ -47,11 +47,11 @@ arrancar {
     ok(marcado("Downloads/peli.crdownload"), "a medias antigua"); ok(hay("Downloads/ahora.part") != nil && !marcado("Downloads/ahora.part"), "a medias reciente sin marcar")
     ok(marcado("Downloads/Foo Prueba 1.0.dmg"), "dmg"); ok(hay("Desktop/Otra.pkg") != nil && !marcado("Desktop/Otra.pkg"), "pkg del Escritorio")
     let ic = "Library/Mobile Documents/com~apple~CloudDocs/Foo Prueba.zip"; ok(hay(ic) != nil && !marcado(ic), "iCloud sin marcar: \(hay(ic)?.detalle ?? "-")")
-    captura("limpieza-lista")
+    await captura("limpieza-lista")
     // Borrado de verdad
     s.pedirConfirmacion(.limpieza); s.confirmando = false
     let n = s.seleccionados(.limpieza).count
-    s.borrarConfirmado(); esperar(60) { !s.borrando }
+    s.borrarConfirmado(); await esperar(60) { !s.borrando }
     print(s.mensaje?.texto ?? "-"); s.mensaje = nil
     ok(!fm.fileExists(atPath: casa + "/" + S + "Foo Prueba/GPUCache") && fm.fileExists(atPath: casa + "/" + S + "Foo Prueba/Datos/x") && n > 5, "borrado \(n)")
     ok(fm.fileExists(atPath: casa + "/.claude/projects/conversacion.jsonl"), "conversaciones intactas")
@@ -61,13 +61,13 @@ arrancar {
     ok(m.count == 3 && Set(m.map(\.id)).count == 3 && m.allSatisfy(\.soloInfo), "menciones: \(m.count)")
     ok(!m.contains { ($0.titulo! + $0.motivo + $0.detalle!).contains("secreta") || $0.titulo!.contains("Comentada") || $0.titulo!.contains("Foo") }, "ni secretos, ni comentarios, ni apps que existen")
     ok(m.first { $0.url.lastPathComponent == ".zshrc" && $0.titulo!.contains("Borrada") }?.detalle == "Líneas 1, 5", "líneas")
-    s.modo = .huerfanos; s.buscarHuerfanos(); esperar(90) { !s.buscandoHuerfanos }
-    captura("huerfanos")
+    s.modo = .huerfanos; s.buscarHuerfanos(); await esperar(90) { !s.buscandoHuerfanos }
+    await captura("huerfanos")
     ok(s.huerfanos.filter { $0.clave != nil }.count == 3 && !s.seleccionados(.huerfanos).contains { $0.clave != nil }, "menciones en Huérfanos, nunca para borrar")
     // Reparaciones que no piden contraseña
     s.modo = .limpieza
-    for r in [Reparacion.vistaRapida, .abrirCon] { s.reparar(r); esperar(60) { s.reparando == nil }; print("   ", s.mensaje?.texto ?? "-"); ok(s.mensaje?.titulo == "Hecho", r.rawValue); s.mensaje = nil }
-    s.repararPedido = .spotlight; esperar(1); captura("reparar"); s.repararPedido = nil
+    for r in [Reparacion.vistaRapida, .abrirCon] { s.reparar(r); await esperar(60) { s.reparando == nil }; print("   ", s.mensaje?.texto ?? "-"); ok(s.mensaje?.titulo == "Hecho", r.rawValue); s.mensaje = nil }
+    s.repararPedido = .spotlight; await esperar(1); await captura("reparar"); s.repararPedido = nil
     // Las que la piden: las mismas órdenes con sudo
     print(Buscador.ejecutar("/usr/bin/sudo", ["-n", "/usr/bin/mdutil", "-E", "/"]), Buscador.ejecutar("/usr/bin/sudo", ["-n", "/usr/bin/mdutil", "-s", "/"]))
     print(Buscador.ejecutar("/usr/bin/sudo", ["-n", "/bin/ls", "-ld", "/Library/Caches/com.apple.iconservices.store"]))

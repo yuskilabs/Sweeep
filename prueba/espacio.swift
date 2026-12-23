@@ -26,17 +26,17 @@ let c = AnalisisEspacio(); c.cancelar(); ok(c.recorrer("/") { _, _, _ in } == ni
 arrancar {
 Store.shared.modo = .espacio
 let e = EspacioStore.shared
-captura("espacio-inicio")
-e.analizar(casa); esperar(200) { !e.analizando }; esperar(3)
-captura("espacio-carpetas")
+await captura("espacio-inicio")
+e.analizar(casa); await esperar(200) { !e.analizando }; await esperar(3)
+await captura("espacio-carpetas")
 let prueba = casa + "/Sweeep-prueba"
 try? fm.createDirectory(atPath: prueba, withIntermediateDirectories: true); fm.createFile(atPath: prueba + "/grande.bin", contents: Data(repeating: 1, count: 80_000_000))
-e.analizar(prueba); esperar(20) { !e.analizando }; esperar(1)
+e.analizar(prueba); await esperar(20) { !e.analizando }; await esperar(1)
 e.marcar(e.grandes[0], true)
 ok(Store.shared.seleccionados(.espacio).count == 1, "marcado")
-e.vista = .grandes; captura("espacio-grandes")
+e.vista = .grandes; await captura("espacio-grandes")
 Store.shared.pedirConfirmacion(.espacio); print(Store.shared.tituloConfirmacion, "|", Store.shared.textoConfirmacion); Store.shared.confirmando = false
-Store.shared.borrarConfirmado(); esperar(20) { !Store.shared.borrando }
+Store.shared.borrarConfirmado(); await esperar(20) { !Store.shared.borrando }
 ok(!fm.fileExists(atPath: prueba + "/grande.bin") && e.grandes.isEmpty && e.marcados.isEmpty && e.raiz!.tamano < 1000, "movido a la Papelera y descontado")
 print(Store.shared.mensaje?.texto ?? "-"); Store.shared.mensaje = nil
 ok(Store.shared.historial.last?.app == "Espacio", "queda en el Historial")
