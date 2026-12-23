@@ -12,7 +12,7 @@ final class Store: ObservableObject {
     static let shared = Store()
 
     enum Modo: String, CaseIterable, Identifiable {
-        case apps = "Apps", huerfanos = "Huérfanos", limpieza = "Limpieza", arranque = "Arranque", extensiones = "Extensiones", historial = "Historial"
+        case apps = "Apps", huerfanos = "Huérfanos", limpieza = "Limpieza", espacio = "Espacio", arranque = "Arranque", extensiones = "Extensiones", historial = "Historial"
         var id: String { rawValue }
     }
 
@@ -191,6 +191,7 @@ final class Store: ObservableObject {
         case .historial: titulo = "Historial"
         case .arranque: titulo = "Arranque"
         case .extensiones: titulo = "Extensiones"
+        case .espacio: titulo = "Espacio"
         }
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         var t = "Sweeep \(version) · \(titulo) · \(Formato.fecha.string(from: Date()))\n"
@@ -448,6 +449,7 @@ final class Store: ObservableObject {
         case .limpieza: if !buscandoLimpieza { buscarLimpieza() }
         case .arranque: if !buscandoArranque { buscarArranque() }
         case .extensiones: if !buscandoExtensiones { buscarExtensiones() }
+        case .espacio: if !EspacioStore.shared.analizando { EspacioStore.shared.analizar() }
         case .historial: break
         }
     }
@@ -460,7 +462,7 @@ final class Store: ObservableObject {
         }
         guard !borrando, !confirmando else { return }
         switch modo {
-        case .apps, .huerfanos, .limpieza, .extensiones:
+        case .apps, .huerfanos, .limpieza, .extensiones, .espacio:
             if modo == .apps && (analizando || seleccionadas.isEmpty) { return }
             if !seleccionados(modo).isEmpty { pedirConfirmacion(modo) }
         default: break
@@ -564,6 +566,7 @@ final class Store: ObservableObject {
         let base: [Resto]
         switch m {
         case .huerfanos: base = huerfanos.filter { marcadosHuerfanos.contains($0.id) }
+        case .espacio: base = EspacioStore.shared.restos
         case .extensiones: base = extensiones.filter { marcadosExtensiones.contains($0.id) }
         case .limpieza: base = limpieza.filter { marcadosLimpieza.contains($0.id) }
         default: base = restosVisibles.filter { marcados.contains($0.id) }
@@ -617,7 +620,7 @@ final class Store: ObservableObject {
         let appsAfectadas = m == .apps ? appsSeleccionadas : []
         let cerrar = (restablecer || sel.contains(where: { $0.categoria == .app })) ? appsAfectadas : []
         let base = appsAfectadas.count == 1 ? appsAfectadas[0].nombreVisible : "\(appsAfectadas.count) apps"
-        let nombre = m == .apps ? (restablecer ? "\(base) (restablecida)" : base) : (m == .limpieza ? "Limpieza de cachés e instaladores" : m == .extensiones ? "Extensiones" : "Restos huérfanos")
+        let nombre = m == .apps ? (restablecer ? "\(base) (restablecida)" : base) : (m == .limpieza ? "Limpieza de cachés e instaladores" : m == .extensiones ? "Extensiones" : m == .espacio ? "Espacio" : "Restos huérfanos")
         borrando = true
         cola.async {
             let r = Borrador.borrar(sel, apps: cerrar)
@@ -657,6 +660,8 @@ final class Store: ObservableObject {
         } else if m == .extensiones {
             extensiones.removeAll { movidos.contains($0.id) }
             marcadosExtensiones.subtract(movidos)
+        } else if m == .espacio {
+            EspacioStore.shared.quitar(movidos)
         } else if m == .arranque {
             // La lista la actualiza borrarArranque.
         } else {

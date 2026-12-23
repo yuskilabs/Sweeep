@@ -55,6 +55,7 @@ struct ContentView: View {
                 case .huerfanos: VistaHuerfanos()
                 case .limpieza: VistaLimpieza()
                 case .arranque: VistaArranque()
+                case .espacio: VistaEspacio()
                 case .extensiones: VistaExtensiones()
                 case .historial: VistaHistorial()
                 }
@@ -158,6 +159,9 @@ struct BarraLateral: View {
             } else if store.modo == .limpieza {
                 TextoLateral(icono: "sparkles",
                              texto: "Cachés y registros de todas tus apps, e instaladores que ya no necesitas en Descargas. No toca ajustes ni datos.")
+            } else if store.modo == .espacio {
+                TextoLateral(icono: "chart.bar.xaxis",
+                             texto: "Las cachés vuelven a crecer. Lo que de verdad libera espacio son las carpetas y los archivos grandes que ya no usas.")
             } else if store.modo == .extensiones {
                 TextoLateral(icono: "puzzlepiece.extension",
                              texto: "Complementos que las apps añaden a macOS y extensiones de tus navegadores. Las de navegador solo se enseñan.")
@@ -210,7 +214,7 @@ struct AvisoActualizacion: View {
     }
 }
 
-/// Las pestañas, en dos filas de tres: seis no caben en una sola.
+/// Las pestañas, en filas de tres.
 struct SelectorModo: View {
     @EnvironmentObject var store: Store
 

@@ -1,0 +1,33 @@
+import SwiftUI
+import AppKit
+var fallos = 0
+func ok(_ c: Bool, _ t: String) { print(c ? "ok   " : "FALLO", t); if !c { fallos += 1 } }
+func esperar(_ s: Double, hasta: () -> Bool = { false }) {
+    let f = Date().addingTimeInterval(s)
+    while Date() < f && !hasta() { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+}
+var ventana: NSWindow!
+func abrirVentana(oscuro: Bool = true) {
+    _ = NSApplication.shared
+    NSApp.setActivationPolicy(.regular)
+    NSApp.appearance = NSAppearance(named: oscuro ? .darkAqua : .aqua)
+    ventana = NSWindow(contentRect: NSRect(x: 40, y: 60, width: 1060, height: 720), styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+    ventana.contentView = NSHostingView(rootView: ContentView().environmentObject(Store.shared).environmentObject(Ajustes.shared))
+    ventana.makeKeyAndOrderFront(nil)
+    NSApp.activate(ignoringOtherApps: true)
+    esperar(2)
+}
+func captura(_ nombre: String) {
+    esperar(1)
+    let png = "/tmp/\(nombre).png", jpg = "/tmp/\(nombre).jpg"
+    Buscador.ejecutar("/usr/sbin/screencapture", ["-x", "-o", "-l\(ventana.windowNumber)", png])
+    if !FileManager.default.fileExists(atPath: png) {
+        print("captura por cacheDisplay")
+        let v = ventana.contentView!, r = v.bitmapImageRepForCachingDisplay(in: v.bounds)!
+        v.cacheDisplay(in: v.bounds, to: r)
+        try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: png))
+    }
+    Buscador.ejecutar("/usr/bin/sips", ["-s", "format", "jpeg", "-s", "formatOptions", "60", "--resampleWidth", "1100", png, "--out", jpg])
+    guard let d = try? Data(contentsOf: URL(fileURLWithPath: jpg)) else { ok(false, "captura \(nombre)"); return }
+    print("@@INI \(nombre)"); print(d.base64EncodedString(options: .lineLength76Characters)); print("@@FIN")
+}
