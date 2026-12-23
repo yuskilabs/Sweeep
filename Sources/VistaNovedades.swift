@@ -146,9 +146,13 @@ struct FilaNovedad: View {
             }
             .monospacedDigit()
             .lineLimit(1)
-            Button(n.boton) { NSWorkspace.shared.open(n.destino ?? n.app.url) }
-                .help(n.ayuda)
-                .frame(width: 130, alignment: .trailing)
+            .fixedSize()
+            HStack(spacing: 8) {
+                if let e = n.enlace { Button(e.titulo) { NSWorkspace.shared.open(e.url) }.help(e.ayuda) }
+                if let a = n.ayudaAbrir { Button("Abrir la app") { NSWorkspace.shared.open(n.app.url) }.help(a) }
+            }
+            .fixedSize()
+            .frame(width: 215, alignment: .trailing)
         }
         .padding(.vertical, 3)
     }

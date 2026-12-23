@@ -1,6 +1,6 @@
 # Sweeep: estado del proyecto
 
-Última actualización: 23/12/2026 · versión: **3.0**
+Última actualización: 23/12/2026 · versión: **3.0.1**
 
 ## Qué es
 
@@ -55,7 +55,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 - Nombre: «Sweep» está muy usado por otros limpiadores de Mac; «Sweeep» (tres e) estaba prácticamente libre.
 - Menú del Finder: una sola entrada «Sweeep» con el logo y submenú Desinstalar / Restablecer (extensión Finder Sync; se activa o desactiva en Ajustes con `pluginkit`). El icono del menú es el de la app (con recuadro) a 18 pt, en versión clara u oscura según el modo, con una marca simplificada para tamaños pequeños (`Resources/MenuClaro.png` / `MenuOscuro.png`).
 
-## Funciones actuales (3.0)
+## Funciones actuales (3.0.1)
 
 - Actualización de Sweeep (2.6): mira `raw.githubusercontent.com/yuskilabs/Sweeep/app/VERSION.txt` al abrir (como mucho una vez al día si se queda abierta; ajuste `buscarActualizaciones`). Aviso al pie de la barra lateral, sección en Ajustes y entrada en el menú Sweeep. Nada se instala sin pulsar. La nueva debe cumplir el requisito de firma de la instalada (identificador + certificado). La anterior va a la Papelera; si algo falla se devuelve. La descarga no lleva cuarentena, así que no sale «Abrir igualmente». GitHub guarda en caché esos archivos unos 5 minutos.
 - Desinstalar y Restablecer (borra datos y ajustes; deja la app), para una o varias apps.
@@ -91,6 +91,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 
 ## Historial
 
+- 3.0.1: en Actualizaciones, las apps que vienen de Homebrew llevan «Ir a su web» y «Abrir la app» (algunas se actualizan solas con un sistema que Sweeep no reconoce).
 - 3.0: pestaña **Resumen** («Revisar todo»: lanza Limpieza, Huérfanos, Arranque y Actualizaciones a la vez y suma lo liberable) y **Duplicados** dentro de Espacio, comparados por contenido.
 - 2.9: pestaña **Actualizaciones**: qué apps tienen una versión nueva según la App Store, su autor (Sparkle) o Homebrew. Solo avisa.
 - 2.8: Limpieza más completa (cachés internas de apps Electron, Homebrew y herramientas de desarrollo, Claude Code y otras apps de IA, descargas a medias, instaladores también en Escritorio e iCloud Drive), menú **Reparar** (Abrir con, iconos, Vista rápida, Spotlight) y aviso en Huérfanos de apps borradas que siguen en la configuración de la terminal o de MCP.

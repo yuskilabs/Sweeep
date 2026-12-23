@@ -7,7 +7,7 @@ struct AppConNovedad: Identifiable {
     let app: AppInfo
     let nueva: String
     let fuente: Fuente
-    let destino: URL?       // ficha de la App Store o web del autor; si no hay, se abre la app
+    let destino: URL?       // ficha de la App Store o web del autor
     var id: String { app.id }
 
     var origen: String {
@@ -17,18 +17,18 @@ struct AppConNovedad: Identifiable {
         case .homebrew: return "Según Homebrew"
         }
     }
-    var boton: String {
-        switch fuente {
-        case .appStore: return "Abrir App Store"
-        case .propia: return "Abrir la app"
-        case .homebrew: return "Ir a su web"
-        }
+    /// Además de abrir la app, a dónde ir: su ficha de la App Store o la web de su autor.
+    var enlace: (titulo: String, ayuda: String, url: URL)? {
+        guard let destino else { return nil }
+        return fuente == .appStore ? ("Abrir App Store", "Se actualiza desde su ficha de la App Store", destino)
+            : ("Ir a su web", "Descarga la versión nueva desde la web del autor", destino)
     }
-    var ayuda: String {
+    /// Las de la App Store no se actualizan desde la propia app.
+    var ayudaAbrir: String? {
         switch fuente {
-        case .appStore: return "Se actualiza desde su ficha de la App Store"
+        case .appStore: return nil
         case .propia: return "Suele avisar al abrirse; si no, busca «Buscar actualizaciones» en su menú"
-        case .homebrew: return "Descarga la versión nueva desde la web del autor"
+        case .homebrew: return "Puede que se actualice sola al abrirla; si no avisa, descárgala de su web"
         }
     }
 }
