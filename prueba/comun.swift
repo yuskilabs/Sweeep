@@ -14,6 +14,8 @@ func arrancar(oscuro: Bool = true, _ pruebas: @escaping @MainActor () async -> V
     Task { @MainActor in
         await esperar(3)
         NSApp.appearance = NSAppearance(named: oscuro ? .darkAqua : .aqua)
+        // El servicio de iconos de los Mac de GitHub no contesta y los avisos esperan al icono de la app.
+        NSApp.applicationIconImage = NSImage(contentsOfFile: Bundle.main.resourcePath! + "/Logo.png")
         NSApp.activate(ignoringOtherApps: true)
         ventana = NSApp.windows.first { $0.isVisible && $0.frame.width > 500 }
         ok(ventana != nil, "ventana abierta")
