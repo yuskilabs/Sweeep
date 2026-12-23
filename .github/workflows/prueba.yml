@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        que: [espacio, limpieza, novedades, resumen]
+        que: [vieja, nueva]
     steps:
       - uses: actions/checkout@v4
-      - run: bash prueba/prueba.sh ${{ matrix.que }} 2>&1
+      - run: bash prueba/arranques.sh ${{ matrix.que }} 2>&1
