@@ -29,6 +29,9 @@ Desinstalador sencillo para macOS. Borra una app y **todos** sus restos: contene
 - **Pestaña Arranque**: todo lo que se abre al iniciar sesión o se queda funcionando en segundo plano (ítems de inicio, agentes y servicios de otras apps), con su app. Cada uno tiene un interruptor para desactivarlo sin borrarlo, la lupa para verlo en el Finder y la papelera. Avisa de los que apuntan a un programa que ya no existe. También enseña los **perfiles de configuración** instalados, con un botón a Ajustes.
 - **Pestaña Extensiones**: salvapantallas, paneles de Ajustes, complementos de internet, de audio, de Vista rápida y otros, con la app a la que pertenecen. Nada sale marcado. También enseña las extensiones de Chrome y similares, Firefox y Safari, que se quitan desde el propio navegador.
 - **Pestaña Espacio**: qué carpetas y archivos ocupan más, con barras, y los archivos grandes que llevas tiempo sin abrir. Nada sale marcado, y lo del sistema y los datos de las apps están protegidos.
+- **Limpieza**: cachés y registros de tus apps, de herramientas de desarrollo y de apps de IA (sin tocar tus conversaciones), instaladores olvidados y descargas a medias.
+- **Reparar**: rehace la lista de «Abrir con», los iconos, la Vista rápida o el índice de Spotlight.
+- **Avisa si una app borrada sigue en tu configuración** de la terminal o de los servidores MCP, con el número de línea.
 - **Ficha de seguridad** de cada app: si Apple la ha verificado, quién la firma y qué permisos de privacidad tiene permitidos o denegados, con un clic para cambiarlos en Ajustes.
 - **Carpetas de apps**: además de Aplicaciones, puedes añadir otras carpetas o discos donde guardes apps.
 - **Tamaño real**: la lista se puede ordenar por «Con datos», que suma a la app lo que ocupan sus datos, contenedores y cachés.

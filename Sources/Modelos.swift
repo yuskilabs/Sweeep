@@ -53,7 +53,7 @@ enum Categoria: Int, CaseIterable, Comparable {
         case .ocultos: return "Archivos ocultos en tu carpeta"
         case .llavero: return "Llavero (contraseñas y sesiones)"
         case .copias: return "Copias del iPhone y el iPad"
-        case .instaladores: return "Instaladores en Descargas"
+        case .instaladores: return "Instaladores"
         case .otros: return "Otros"
         }
     }
@@ -95,7 +95,7 @@ struct ServicioArranque: Hashable {
 
 struct Resto: Identifiable, Hashable {
     let url: URL
-    var id: String { url.path }
+    var id: String { clave ?? url.path }
     var categoria: Categoria
     var confianza: Confianza
     var motivo: String
@@ -118,6 +118,7 @@ struct Resto: Identifiable, Hashable {
     var abierta = false          // Limpieza: la app está abierta (se limpia igual, sin cerrarla)
     var sinMarcar = false        // se enseña sin marcar, sin aviso (llavero, copias del iPhone)
     var enFinder = false         // es informativo pero existe en el disco: la lupa funciona
+    var clave: String?           // identificador propio cuando hay varios avisos sobre el mismo archivo
     var llavero: [String]?       // [servicio, cuenta] de una contraseña genérica del llavero
 
     var marcadoPorDefecto: Bool { !compartido && aviso == nil && !soloInfo && !sinMarcar }

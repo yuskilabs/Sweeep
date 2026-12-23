@@ -108,6 +108,8 @@ enum Huerfanos {
 
         // Conexiones con extensiones de navegador cuyo programa ya no existe
         res += OtrosSitios.puentesHuerfanos()
+        // Líneas de la configuración de la terminal o de MCP que apuntan a una app borrada (solo aviso)
+        res += Menciones.huerfanas()
 
         // Librería de root
         if ajustes.buscarEnRoot {

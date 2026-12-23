@@ -1,19 +1,21 @@
 import Foundation
 import AppKit
 
-/// Limpieza general: cachés y registros de todas las apps, e instaladores olvidados en Descargas.
+/// Limpieza general: cachés y registros de todas las apps, e instaladores olvidados.
+/// Los sitios de desarrollo, IA y descargas a medias están en LimpiezaExtra.
 /// No toca ajustes ni datos: todo lo que propone se puede volver a generar o descargar.
 enum Limpieza {
     static let fm = FileManager.default
     static let home = FileManager.default.homeDirectoryForCurrentUser.path
     static let minimo: Int64 = 512 * 1024          // por debajo de esto no merece la pena enseñarlo
 
-    static let grupoInstaladores = "Instaladores en Descargas"
+    static let grupoInstaladores = "Instaladores"
     static let grupoCaches = "Cachés"
     static let grupoRegistros = "Registros"
     static let grupoInformes = "Informes de fallos"
     static let grupoCopias = "Copias del iPhone y el iPad"
-    static let grupos = [grupoInstaladores, grupoCopias, grupoCaches, grupoRegistros, grupoInformes]
+    static let grupos = [grupoInstaladores, LimpiezaExtra.grupoMedias, grupoCopias, LimpiezaExtra.grupoIA, LimpiezaExtra.grupoDesarrollo,
+                         grupoCaches, grupoRegistros, grupoInformes]
 
     static func iconoGrupo(_ g: String) -> String {
         switch g {
@@ -21,6 +23,9 @@ enum Limpieza {
         case grupoCaches: return "clock.arrow.circlepath"
         case grupoRegistros: return "doc.text"
         case grupoCopias: return "iphone"
+        case LimpiezaExtra.grupoMedias: return "arrow.down.circle.dotted"
+        case LimpiezaExtra.grupoIA: return "brain"
+        case LimpiezaExtra.grupoDesarrollo: return "hammer"
         default: return Extensiones.iconoGrupo(g) ?? "exclamationmark.triangle"
         }
     }
@@ -110,7 +115,10 @@ enum Limpieza {
             res.append(r)
         }
 
-        for u in contenido(home + "/Library/Caches") {
+        // Lo que tiene nombre propio (Homebrew, npm, Claude…) va en su grupo y no se repite en Cachés.
+        res += LimpiezaExtra.herramientas() + LimpiezaExtra.versionesClaude() + LimpiezaExtra.electron(indice)
+        let vistos = Set(res.map(\.id))
+        for u in contenido(home + "/Library/Caches") where !vistos.contains(u.path) {
             anadir(u, .caches, id: u.lastPathComponent, grupo: grupoCaches, motivo: "Caché: la app la vuelve a crear cuando la necesita")
         }
         for c in contenido(home + "/Library/Containers") {
@@ -156,13 +164,23 @@ enum Limpieza {
             }
         }
         res += CopiasIOS.restos()
-        res += instaladores(instaladas)
+        res += instaladores(instaladas) + LimpiezaExtra.descargasAMedias()
         let excluidos = Ajustes.shared.exclusionesVigentes
         for i in res.indices { res[i].proteger(excluidos: excluidos) }
         return res
     }
 
-    // MARK: - Instaladores olvidados en Descargas
+    // MARK: - Instaladores olvidados
+
+    static let icloud = home + "/Library/Mobile Documents/com~apple~CloudDocs"
+    /// Dónde se quedan los instaladores. Solo el primer nivel de cada carpeta.
+    static var carpetasInstaladores: [String] {
+        var c = [home + "/Downloads", home + "/Desktop", icloud, icloud + "/Downloads", icloud + "/Desktop"]
+        // Con «Escritorio y Documentos en iCloud», el Escritorio es el mismo por las dos rutas.
+        var vistas = Set<String>()
+        c.removeAll { !vistas.insert(URL(fileURLWithPath: $0).resolvingSymlinksInPath().path).inserted }
+        return c
+    }
 
     static let extensionesInstalador: Set<String> = ["dmg", "pkg", "mpkg"]
     static let extensionesComprimidas: Set<String> = ["zip", "xip", "tar", "gz", "tgz", "bz2", "7z", "rar"]
@@ -177,7 +195,7 @@ enum Limpieza {
             .filter { $0.0.count >= 3 }
             .sorted { $0.0.count > $1.0.count }   // el nombre más largo primero (evita «Code» antes que «Xcode»)
         var res: [Resto] = []
-        for u in contenido(home + "/Downloads") {
+        for u in carpetasInstaladores.flatMap(contenido) {
             let ext = u.pathExtension.lowercased()
             let instalador = extensionesInstalador.contains(ext)
             guard instalador || extensionesComprimidas.contains(ext) else { continue }
@@ -190,12 +208,16 @@ enum Limpieza {
             r.tamano = Buscador.tamano(u)
             r.dueno = grupoInstaladores
             if let f = (try? u.resourceValues(forKeys: [.creationDateKey]))?.creationDate {
-                r.detalle = "~/Downloads · descargado " + Formato.relativa.localizedString(for: f, relativeTo: Date())
+                r.detalle = Formato.ruta(u.deletingLastPathComponent()).replacingOccurrences(of: "~/Library/Mobile Documents/com~apple~CloudDocs", with: "iCloud Drive") + " · guardado " + Formato.relativa.localizedString(for: f, relativeTo: Date())
             }
             if let a = app?.2 { r.icono = a.url.path }
             else {
                 r.aviso = "No encuentro la app instalada: revisa si todavía lo necesitas"
                 r.etiqueta = "Revisar"
+            }
+            if u.path.hasPrefix(icloud + "/") || (try? u.resourceValues(forKeys: [.isUbiquitousItemKey]))?.isUbiquitousItem == true {
+                r.aviso = "Está en iCloud: desaparecerá de todos tus dispositivos"
+                r.etiqueta = "iCloud"
             }
             res.append(r)
         }
