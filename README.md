@@ -58,7 +58,7 @@ Cada cambio en `main` se compila en GitHub Actions (macOS). El zip (`Sweeep_vX.Y
 ./build.sh        # crea build/Sweeep.app
 ```
 
-La app se firma con el mismo certificado propio y estable que BrilloSolar (secretos `SIGN_P12` y `SIGN_P12_PASSWORD`), para que macOS conserve los permisos entre versiones. Sin esos secretos se firma ad hoc.
+La app se firma con un certificado propio y estable de yuskilabs (secretos `SIGN_P12` y `SIGN_P12_PASSWORD`), para que macOS conserve los permisos entre versiones. Sin esos secretos se firma ad hoc.
 
 ## Identidad
 

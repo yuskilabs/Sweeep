@@ -22,7 +22,7 @@ Versiones: cambio muy pequeño → tercer número (1.2.1); mediano → segundo (
 
 ## Firma
 
-Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuskilabs», válido hasta 2046). Secretos del repositorio: `SIGN_P12` y `SIGN_P12_PASSWORD` (los puso el usuario a mano; Claude no puede crearlos). El certificado público está en `assets/firma-yuskilabs.cer.pem`. Sin los secretos se firma ad hoc y el Acceso total al disco se pierde en cada versión. La extensión se firma primero, con `FinderExt/Finder.entitlements` (sandbox).
+El 23/12 se propuso pasar al certificado nuevo «Yuskilabs», el mismo que DayLux (antes BrilloSolar): el usuario cambia los dos secretos y el flujo toma el nombre del propio certificado. Al cambiarlo hay que volver a dar los permisos una vez. Certificado hasta entonces: el de BrilloSolar (nombre común «BrilloSolar Yuskilabs», válido hasta 2046). Secretos del repositorio: `SIGN_P12` y `SIGN_P12_PASSWORD` (los puso el usuario a mano; Claude no puede crearlos). El certificado público está en `assets/firma-yuskilabs.cer.pem`. Sin los secretos se firma ad hoc y el Acceso total al disco se pierde en cada versión. La extensión se firma primero, con `FinderExt/Finder.entitlements` (sandbox).
 
 ## Estructura del código
 

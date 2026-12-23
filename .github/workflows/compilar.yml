@@ -31,10 +31,13 @@ jobs:
           security import "$RUNNER_TEMP/firma.p12" -k "$KC" -P "$SIGN_P12_PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple: -s -k temporal "$KC" >/dev/null
           security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
-          sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain assets/firma-yuskilabs.cer.pem
+          # La parte pública y el nombre salen del propio certificado: al cambiar los secretos no hay que tocar nada aquí.
+          security find-certificate -p "$KC" > "$RUNNER_TEMP/firma.cer.pem"
+          NOMBRE=$(openssl x509 -in "$RUNNER_TEMP/firma.cer.pem" -noout -subject -nameopt multiline | sed -n 's/^ *commonName *= *//p')
+          test -n "$NOMBRE"
+          sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$RUNNER_TEMP/firma.cer.pem"
           security find-identity -p codesigning
-          # Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuskilabs»).
-          echo "SIGN_IDENTITY=BrilloSolar Yuskilabs" >> "$GITHUB_ENV"
+          echo "SIGN_IDENTITY=$NOMBRE" >> "$GITHUB_ENV"
 
       - name: Compilar
         run: |
