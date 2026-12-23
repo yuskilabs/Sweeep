@@ -46,4 +46,7 @@ arrancar {
     ok(n.resultado.sinRespuesta.contains { $0.nombreVisible == "Rota" }, "sin respuesta a la vista")
     ok(n.resultado.nuevas.count + n.resultado.alDia + n.resultado.sinFuente.count + n.resultado.sinRespuesta.count == n.total, "no se pierde ninguna")
     n.verSinFuente = true; await captura("novedades")
+    let i0 = Date(); s.modo = .apps
+    await esperar(60) { Iconos.shared.icono("/Applications/Safari.app") != nil }
+    print("icono de Safari: \(Iconos.shared.icono("/Applications/Safari.app") != nil) en \(Int(Date().timeIntervalSince(i0))) s"); await captura("apps")
 }

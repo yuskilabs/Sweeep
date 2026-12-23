@@ -101,8 +101,8 @@ struct VistaNovedades: View {
             if nov.verSinFuente {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 4) {
-                        if !r.sinFuente.isEmpty { Text("**No sé dónde mirar:** " + r.sinFuente.map(\.nombreVisible).joined(separator: ", ")) }
-                        if !r.sinRespuesta.isEmpty { Text("**No han contestado:** " + r.sinRespuesta.map(\.nombreVisible).joined(separator: ", ")) }
+                        if !r.sinFuente.isEmpty { Text("No sé dónde mirar: ").bold() + Text(nombres(r.sinFuente)) }
+                        if !r.sinRespuesta.isEmpty { Text("No han contestado: ").bold() + Text(nombres(r.sinRespuesta)) }
                     }
                     .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -114,6 +114,12 @@ struct VistaNovedades: View {
         .padding(.vertical, 10)
     }
 
+    /// Sin repetir las que tienen el mismo nombre.
+    func nombres(_ l: [AppInfo]) -> String {
+        var vistos = Set<String>()
+        return l.map(\.nombreVisible).filter { vistos.insert($0).inserted }.joined(separator: ", ")
+    }
+
     func resumen(_ r: Novedades.Resultado) -> String {
         var t = "\(r.nuevas.count) por actualizar · \(r.alDia) al día"
         let resto = r.sinFuente.count + r.sinRespuesta.count
@@ -123,7 +129,6 @@ struct VistaNovedades: View {
 }
 
 struct FilaNovedad: View {
-    @EnvironmentObject var store: Store
     let n: AppConNovedad
 
     var body: some View {

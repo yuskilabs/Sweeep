@@ -99,12 +99,14 @@ struct VistaEspacio: View {
                 Spacer()
             } else {
                 Spacer()
-                Picker("Sin abrir ni cambiar en", selection: $esp.mesesAntiguo) {
-                    Text("cualquier fecha").tag(0)
-                    Text("6 meses").tag(6)
-                    Text("1 año").tag(12)
-                    Text("2 años").tag(24)
+                Picker("", selection: $esp.mesesAntiguo) {
+                    Text("De cualquier fecha").tag(0)
+                    Text("Sin usar en 6 meses").tag(6)
+                    Text("Sin usar en 1 año").tag(12)
+                    Text("Sin usar en 2 años").tag(24)
                 }
+                .labelsHidden()
+                .help("Cuenta la última vez que se abrió o se cambió")
                 .fixedSize()
             }
         }
