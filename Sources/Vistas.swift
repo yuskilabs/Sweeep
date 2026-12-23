@@ -55,6 +55,7 @@ struct ContentView: View {
                 case .huerfanos: VistaHuerfanos()
                 case .limpieza: VistaLimpieza()
                 case .arranque: VistaArranque()
+                case .extensiones: VistaExtensiones()
                 case .historial: VistaHistorial()
                 }
             }
@@ -87,6 +88,7 @@ struct ContentView: View {
 
 struct BarraLateral: View {
     @EnvironmentObject var store: Store
+    @EnvironmentObject var ajustes: Ajustes   // el filtro depende del plazo de «sin usar»
 
     var body: some View {
         VStack(spacing: 0) {
@@ -98,11 +100,7 @@ struct BarraLateral: View {
             .padding(.top, 4)
             .padding(.bottom, 8)
 
-            Picker("", selection: $store.modo) {
-                ForEach(Store.Modo.allCases) { m in Text(m.rawValue).tag(m) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            SelectorModo()
             .padding(.horizontal, 10)
             .padding(.bottom, 8)
 
@@ -117,7 +115,7 @@ struct BarraLateral: View {
                     .help("Ordenar la lista")
                     Menu {
                         Picker("Mostrar", selection: $store.filtro) {
-                            ForEach(Store.Filtro.allCases) { f in Text(f.rawValue).tag(f) }
+                            ForEach(Store.Filtro.allCases) { f in Text(f.titulo).tag(f) }
                         }
                         .pickerStyle(.inline)
                     } label: {
@@ -128,7 +126,7 @@ struct BarraLateral: View {
                     .menuIndicator(.hidden)
                     .fixedSize()
                     .foregroundColor(store.filtro == .todas ? .secondary : .turquesa)
-                    .help("Filtrar: apps solo para Intel o sin usar en 3 meses")
+                    .help("Filtrar: apps solo para Intel, sin usar o duplicadas")
                 }
                 .padding(.horizontal, 10)
                 .padding(.bottom, 6)
@@ -160,6 +158,9 @@ struct BarraLateral: View {
             } else if store.modo == .limpieza {
                 TextoLateral(icono: "sparkles",
                              texto: "Cachés y registros de todas tus apps, e instaladores que ya no necesitas en Descargas. No toca ajustes ni datos.")
+            } else if store.modo == .extensiones {
+                TextoLateral(icono: "puzzlepiece.extension",
+                             texto: "Complementos que las apps añaden a macOS y extensiones de tus navegadores. Las de navegador solo se enseñan.")
             } else if store.modo == .arranque {
                 TextoLateral(icono: "power",
                              texto: "Agentes, servicios e ítems de inicio de otras apps. Puedes desactivarlos sin borrarlos, verlos en el Finder o mandarlos a la Papelera.")
@@ -172,6 +173,32 @@ struct BarraLateral: View {
             }
             BotonAjustes()
                 .padding(10)
+        }
+    }
+}
+
+/// Las pestañas, en dos filas de tres: seis no caben en una sola.
+struct SelectorModo: View {
+    @EnvironmentObject var store: Store
+
+    var body: some View {
+        let columnas = Array(repeating: GridItem(.flexible(), spacing: 4), count: 3)
+        LazyVGrid(columns: columnas, spacing: 4) {
+            ForEach(Store.Modo.allCases) { m in
+                let activo = store.modo == m
+                Button { store.modo = m } label: {
+                    Text(m.rawValue)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 4)
+                        .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(activo ? Color.turquesa : Color.primary.opacity(0.07)))
+                        .foregroundColor(activo ? .white : .primary)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(activo ? .isSelected : [])
+            }
         }
     }
 }
@@ -380,6 +407,7 @@ struct Cabecera: View {
                 }
             }
             .padding(16)
+            if store.appActual != nil { TarjetaSeguridad(ficha: store.ficha) }
             if store.accion == .restablecer {
                 HStack(spacing: 8) {
                     Image(systemName: "arrow.counterclockwise.circle.fill").foregroundColor(.turquesa)
@@ -572,10 +600,10 @@ struct MenuResto: View {
         Button("Vista rápida") { store.vistaRapida = resto.url }
             .disabled(!archivo)
         Button("Mostrar en el Finder") { NSWorkspace.shared.activateFileViewerSelecting([resto.url]) }
-            .disabled(!archivo)
+            .disabled(!archivo && !resto.enFinder)
         Button("Copiar ruta") {
             NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(resto.esArchivo ? resto.url.path : (resto.titulo ?? resto.url.path), forType: .string)
+            NSPasteboard.general.setString(resto.esArchivo || resto.enFinder ? resto.url.path : (resto.titulo ?? resto.url.path), forType: .string)
         }
         if resto.esArchivo && !resto.soloInfo {
             Divider()
@@ -681,7 +709,7 @@ struct FilaResto: View {
             }
             .buttonStyle(.borderless)
             .help("Mostrar en el Finder")
-            .disabled(!resto.esArchivo || resto.deRoot)
+            .disabled(!(resto.esArchivo || resto.enFinder) || resto.deRoot)
         }
         .padding(.vertical, 2)
         .contentShape(Rectangle())
@@ -826,7 +854,7 @@ struct BarraAccion: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .tint(restablecer ? Color.turquesa : .red)
-            .disabled(sel.isEmpty || store.borrando || store.analizando || store.buscandoHuerfanos || store.buscandoLimpieza)
+            .disabled(sel.isEmpty || store.borrando || store.analizando || store.buscandoHuerfanos || store.buscandoLimpieza || store.buscandoExtensiones)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -1015,6 +1043,10 @@ struct FilaHistorial: View {
 struct VistaArranque: View {
     @EnvironmentObject var store: Store
 
+    func buscarSiHaceFalta() {
+        if !store.arranqueBuscado && !store.buscandoArranque && !store.cargandoApps { store.buscarArranque() }
+    }
+
     var grupos: [(ElementoArranque.Tipo, [ElementoArranque])] {
         let dic = Dictionary(grouping: store.arranque) { $0.tipo }
         return dic.keys.sorted().map { t in
@@ -1094,7 +1126,8 @@ struct VistaArranque: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .onAppear { if !store.arranqueBuscado && !store.buscandoArranque && !store.cargandoApps { store.buscarArranque() } }
+        .onAppear(perform: buscarSiHaceFalta)
+        .onChange(of: store.cargandoApps) { _ in buscarSiHaceFalta() }
         .confirmationDialog(store.arranqueABorrar.map { $0.tipo == .itemInicio ? "¿Quitar «\($0.nombre)» de los ítems de inicio?" : "¿Mover «\($0.etiqueta)» a la Papelera?" } ?? "",
                             isPresented: Binding(get: { store.arranqueABorrar != nil }, set: { if !$0 { store.arranqueABorrar = nil } }),
                             titleVisibility: .visible) {
@@ -1199,6 +1232,126 @@ struct FilaArranque: View {
             if let a = e.app {
                 Button("Ver \(a.nombreVisible) en Apps") { store.modo = .apps; store.seleccionadas = [a.id] }
             }
+        }
+    }
+}
+
+// MARK: - Extensiones
+
+struct VistaExtensiones: View {
+    @EnvironmentObject var store: Store
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Extensiones").font(.title2.bold())
+                    Text("Salvapantallas, paneles de Ajustes, complementos de audio, de Vista rápida y de internet, y extensiones de navegador.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button { store.buscarExtensiones() } label: {
+                    Label("Volver a buscar", systemImage: "arrow.clockwise")
+                }
+                .controlSize(.large)
+                .disabled(store.buscandoExtensiones || store.cargandoApps)
+            }
+            .padding(16)
+            Divider()
+            if store.buscandoExtensiones || !store.extensionesBuscadas {
+                Spacer()
+                ProgressView("Buscando extensiones…")
+                Spacer()
+            } else if store.extensiones.isEmpty {
+                Spacer()
+                Text("No hay extensiones de otras apps.").foregroundStyle(.secondary)
+                Spacer()
+            } else {
+                ListaRestos(restos: store.extensiones, marcados: $store.marcadosExtensiones, porDueno: true, ordenGrupos: Extensiones.grupos)
+            }
+            Divider()
+            Label("Nada sale marcado: borra solo lo que no uses. Las extensiones que van dentro de una app (widgets, compartir, Vista rápida) no salen aquí y se quitan al desinstalarla.",
+                  systemImage: "info.circle")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Divider()
+            BarraAccion(restos: store.extensiones, marcados: $store.marcadosExtensiones, modo: .extensiones)
+        }
+        .onAppear(perform: buscarSiHaceFalta)
+        .onChange(of: store.cargandoApps) { _ in buscarSiHaceFalta() }
+    }
+
+    func buscarSiHaceFalta() {
+        if !store.extensionesBuscadas && !store.buscandoExtensiones && !store.cargandoApps { store.buscarExtensiones() }
+    }
+}
+
+// MARK: - Ficha de seguridad
+
+struct TarjetaSeguridad: View {
+    let ficha: FichaSeguridad?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let f = ficha {
+                HStack(spacing: 8) {
+                    Image(systemName: f.verificacion.icono).foregroundColor(color(f.verificacion))
+                    Text(f.verificacion.titulo).fontWeight(.medium).help(f.verificacion.ayuda)
+                    Text(f.firmante + (f.aislada ? " · Aislada del resto del sistema" : ""))
+                        .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                    Spacer(minLength: 0)
+                }
+                .font(.callout)
+                permisos(f)
+            } else {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Comprobando la firma y los permisos…").font(.callout).foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 12)
+    }
+
+    @ViewBuilder
+    func permisos(_ f: FichaSeguridad) -> some View {
+        if let lista = f.permisos {
+            if lista.isEmpty {
+                Text("No ha pedido permisos de privacidad.").font(.caption).foregroundStyle(.secondary)
+            } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 6, alignment: .leading)], alignment: .leading, spacing: 5) {
+                    ForEach(lista) { p in
+                        Button { if let s = p.panel, let u = URL(string: s) { NSWorkspace.shared.open(u) } } label: {
+                            Label {
+                                Text(p.nombre).lineLimit(1)
+                            } icon: {
+                                Image(systemName: p.concedido ? "checkmark.circle.fill" : "minus.circle")
+                                    .foregroundColor(p.concedido ? .green : .secondary)
+                            }
+                        }
+                        .buttonStyle(.borderless)
+                        .foregroundColor(p.concedido ? .primary : .secondary)
+                        .disabled(p.panel == nil)
+                        .help((p.concedido ? "Permitido" : "Denegado") + (p.panel == nil ? "" : ". Pulsa para cambiarlo en Ajustes"))
+                    }
+                }
+                .font(.caption)
+            }
+        } else {
+            Text("No se pueden leer sus permisos sin el Acceso total al disco.").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    func color(_ v: FichaSeguridad.Verificacion) -> Color {
+        switch v {
+        case .appStore, .notarizada, .apple: return .green
+        case .sinVerificar, .danada: return .orange
+        case .desconocida: return .secondary
         }
     }
 }

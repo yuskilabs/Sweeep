@@ -22,11 +22,14 @@ Desinstalador sencillo para macOS. Borra una app y **todos** sus restos: contene
 - **Restablecer**: borra solo los datos y ajustes; la app se queda instalada como recién instalada.
 - **Menú contextual del Finder**: clic derecho sobre una app › Sweeep › Desinstalar o Restablecer (extensión Finder Sync, se activa o desactiva en Ajustes).
 - **Varias apps a la vez** (⌘ clic en la lista) y lista ordenable por nombre, tamaño, tamaño con datos o último uso.
-- **Apps solo para Intel**: las marca con «Intel» y avisa de que dejarán de abrirse a partir de macOS 28, cuando Apple retire Rosetta. Con el filtro de la lista puedes ver solo esas, o solo las que llevas **3 meses sin usar**, con lo que ocupan en total.
+- **Apps solo para Intel**: las marca con «Intel» y avisa de que dejarán de abrirse a partir de macOS 28, cuando Apple retire Rosetta. Con el filtro de la lista puedes ver solo esas, o solo las que llevas **tiempo sin usar** (1, 3, 6 o 12 meses, se elige en Ajustes), con lo que ocupan en total.
 - **Apps duplicadas**: detecta la misma app en varios sitios (también copias sueltas en Descargas o el Escritorio). Al quitar una copia, sus datos y ajustes se dejan sin marcar porque los sigue usando la otra.
 - **Clic derecho en cada resto**: vista rápida (también con doble clic), mostrar en el Finder (o la lupa de la fila), copiar ruta y «No tocar nunca».
 - **Copiar lista**: copia los restos como texto, con rutas, tamaños y lo que está marcado.
 - **Pestaña Arranque**: todo lo que se abre al iniciar sesión o se queda funcionando en segundo plano (ítems de inicio, agentes y servicios de otras apps), con su app. Cada uno tiene un interruptor para desactivarlo sin borrarlo, la lupa para verlo en el Finder y la papelera. Avisa de los que apuntan a un programa que ya no existe. También enseña los **perfiles de configuración** instalados, con un botón a Ajustes.
+- **Pestaña Extensiones**: salvapantallas, paneles de Ajustes, complementos de internet, de audio, de Vista rápida y otros, con la app a la que pertenecen. Nada sale marcado. También enseña las extensiones de Chrome y similares, Firefox y Safari, que se quitan desde el propio navegador.
+- **Ficha de seguridad** de cada app: si Apple la ha verificado, quién la firma y qué permisos de privacidad tiene permitidos o denegados, con un clic para cambiarlos en Ajustes.
+- **Carpetas de apps**: además de Aplicaciones, puedes añadir otras carpetas o discos donde guardes apps.
 - **Tamaño real**: la lista se puede ordenar por «Con datos», que suma a la app lo que ocupan sus datos, contenedores y cachés.
 - **Atajos de teclado**: ⌘F busca una app, ⌘R vuelve a buscar y ⌘⌫ desinstala o mueve a la Papelera lo marcado (siempre con confirmación).
 - **Quita la app del Dock** al desinstalarla.

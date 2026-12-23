@@ -7,14 +7,30 @@ enum Apps {
     static let fm = FileManager.default
     static let home = FileManager.default.homeDirectoryForCurrentUser
 
-    static var carpetas: [URL] {
+    static var carpetasFijas: [URL] {
         [URL(fileURLWithPath: "/Applications"), home.appendingPathComponent("Applications")]
+    }
+
+    // Bundle ID de las apps vistas en cada carpeta añadida. Si la carpeta deja de estar (disco externo
+    // desconectado), sus datos no deben pasar por huérfanos.
+    private static let claveCarpetas = "appsDeCarpetas"
+    private static var recordadas: [String: [String]] {
+        (UserDefaults.standard.dictionary(forKey: claveCarpetas) as? [String: [String]]) ?? [:]
+    }
+
+    static func olvidarCarpetas(salvo: [String]) {
+        UserDefaults.standard.set(recordadas.filter { salvo.contains($0.key) }, forKey: claveCarpetas)
+    }
+
+    static func idsNoDisponibles() -> [String] {
+        recordadas.filter { !fm.fileExists(atPath: $0.key) }.flatMap(\.value)
     }
 
     /// Lista rápida (solo Info.plist). La firma y los componentes se completan después.
     static func instaladas() -> [AppInfo] {
         var urls: [URL] = []
-        for base in carpetas {
+        let extra = Ajustes.shared.carpetasApps
+        for base in carpetasFijas + extra.map({ URL(fileURLWithPath: $0) }) {
             guard let items = try? fm.contentsOfDirectory(at: base, includingPropertiesForKeys: [.isDirectoryKey],
                                                           options: [.skipsHiddenFiles]) else { continue }
             for u in items {
@@ -37,6 +53,15 @@ enum Apps {
             if esDelSistema(u) { continue }
             if let a = info(u), a.bundleID.lowercased() != "com.yuskilabs.sweeep" { res.append(a) }
         }
+        // Recordar lo que hay en cada carpeta añadida que ahora está disponible.
+        var memoria = recordadas
+        for c in extra where fm.fileExists(atPath: c) {
+            memoria[c] = urls.filter { $0.path.hasPrefix(c + "/") }.compactMap { u in
+                guard let id = plist(u)?["CFBundleIdentifier"] as? String else { return nil }
+                return firma(u).team.map { "\($0).\(id)" } ?? id      // con el Team ID también se reconocen sus grupos
+            }
+        }
+        UserDefaults.standard.set(memoria.filter { extra.contains($0.key) }, forKey: claveCarpetas)
         // Copias sueltas en Descargas y Escritorio (solo el primer nivel), solo si ya está instalada en Aplicaciones.
         let ids = Set(res.map { $0.bundleID.lowercased() })
         for base in ["Downloads", "Desktop"].map({ home.appendingPathComponent($0) }) {

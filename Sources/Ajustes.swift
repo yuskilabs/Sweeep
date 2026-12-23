@@ -18,6 +18,18 @@ final class Ajustes: ObservableObject {
     @Published var huerfanosPermisos = true { didSet { guardar(huerfanosPermisos, "huerfanosPermisos") } }
     @Published var huerfanosInicio = true { didSet { guardar(huerfanosInicio, "huerfanosInicio") } }
     @Published var exclusiones: [String] = [] { didSet { d.set(exclusiones, forKey: "exclusiones") } }
+    /// Carpetas añadidas por el usuario donde también hay apps (además de Aplicaciones).
+    @Published var carpetasApps: [String] = [] {
+        didSet {
+            guard !cargando, carpetasApps != oldValue else { return }
+            d.set(carpetasApps, forKey: "carpetasApps")
+            Apps.olvidarCarpetas(salvo: carpetasApps)
+            Store.shared.cargarApps()
+        }
+    }
+    static let plazos = [1, 3, 6, 12]
+    @Published var mesesSinUso = 3 { didSet { d.set(mesesSinUso, forKey: "mesesSinUso") } }
+    static func plazo(_ m: Int) -> String { m == 1 ? "1 mes" : m == 12 ? "1 año" : "\(m) meses" }
     @Published var fechaHomebrew: Date?
     @Published var actualizandoHomebrew = false
 
@@ -33,6 +45,9 @@ final class Ajustes: ObservableObject {
         huerfanosPermisos = leer("huerfanosPermisos", true)
         huerfanosInicio = leer("huerfanosInicio", true)
         exclusiones = d.stringArray(forKey: "exclusiones") ?? []
+        carpetasApps = d.stringArray(forKey: "carpetasApps") ?? []
+        let meses = d.integer(forKey: "mesesSinUso")
+        mesesSinUso = Ajustes.plazos.contains(meses) ? meses : 3
         cargando = false
     }
 
@@ -56,6 +71,21 @@ final class Ajustes: ObservableObject {
         guard p.runModal() == .OK else { return }
         for u in p.urls where !exclusiones.contains(u.path) { exclusiones.append(u.path) }
         exclusiones.sort()
+    }
+
+    // MARK: - Carpetas de apps
+
+    func anadirCarpetasApps() {
+        let p = NSOpenPanel()
+        p.canChooseFiles = false
+        p.canChooseDirectories = true
+        p.allowsMultipleSelection = true
+        p.prompt = "Añadir"
+        p.message = "Elige las carpetas donde guardas otras apps"
+        guard p.runModal() == .OK else { return }
+        let fijas = Apps.carpetasFijas.map(\.path)
+        let nuevas = p.urls.map(\.path).filter { !carpetasApps.contains($0) && !fijas.contains($0) }
+        if !nuevas.isEmpty { carpetasApps = (carpetasApps + nuevas).sorted() }
     }
 
     // MARK: - Menú contextual del Finder (extensión Finder Sync)

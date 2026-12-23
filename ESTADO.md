@@ -1,6 +1,6 @@
 # Sweeep: estado del proyecto
 
-Última actualización: 20/12/2026 · versión: **2.4.1**
+Última actualización: 23/12/2026 · versión: **2.5**
 
 ## Qué es
 
@@ -54,7 +54,7 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - Nombre: «Sweep» está muy usado por otros limpiadores de Mac; «Sweeep» (tres e) estaba prácticamente libre.
 - Menú del Finder: una sola entrada «Sweeep» con el logo y submenú Desinstalar / Restablecer (extensión Finder Sync; se activa o desactiva en Ajustes con `pluginkit`). El icono del menú es el de la app (con recuadro) a 18 pt, en versión clara u oscura según el modo, con una marca simplificada para tamaños pequeños (`Resources/MenuClaro.png` / `MenuOscuro.png`).
 
-## Funciones actuales (2.4)
+## Funciones actuales (2.5)
 
 - Desinstalar y Restablecer (borra datos y ajustes; deja la app), para una o varias apps.
 - Búsqueda en la Librería del usuario y del sistema, `/private/var/folders`, `/Users/Shared`, recibos .pkg, enlaces de terminal, iCloud Drive (sin marcar), permisos TCC, fichas de Homebrew, extensiones del sistema/red y VPN (informativas) y Librería de root (opcional, con contraseña).
@@ -68,6 +68,11 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - Apps duplicadas (2.3): mismo Bundle ID en varias rutas (`Store.duplicadas`). `Apps.instaladas` mira también el primer nivel de Descargas y Escritorio, pero solo añade apps que ya están en Aplicaciones. Filtro «Duplicadas», etiqueta en la fila y aviso en la cabecera con «Ver la otra». Al analizar una copia con otra instalada sin seleccionar, todo lo que no es la propia .app sale Compartido y con aviso (sin marcar), porque `Buscador.restos` no considera «otras» las apps con el mismo Bundle ID.
 - Menú del clic derecho en los restos (2.3): Vista rápida (`quickLookPreview`, también doble clic), Mostrar en el Finder, Copiar ruta y «No tocar nunca» (añade a exclusiones y lo quita de la lista). La lupa de cada fila ya existía.
 - Pestaña Arranque (2.4, `Sources/Arranque.swift` + `VistaArranque` en Vistas): ítems de inicio (System Events), `~/Library/LaunchAgents`, `/Library/LaunchAgents` y `/Library/LaunchDaemons` sin `com.apple.*`, con su app (programa dentro de la app, etiqueta de la app o prefijo del Bundle ID = seguro; mismo fabricante = «Probable»), «En marcha» (`launchctl list`), desactivado (`launchctl print-disabled gui/UID` y `system`) y aviso si el programa ya no existe. Interruptor: agentes con `launchctl disable/enable gui/UID/etiqueta` + bootout/bootstrap; servicios igual en `system/` como administrador; ítems de inicio se quitan y Sweeep guarda nombre y ruta (`itemsInicioDesactivados` en UserDefaults) para volver a añadirlos. Papelera: plist a la Papelera con `Borrador` (se detiene antes) y entrada en el Historial; en ítems de inicio solo se quitan (la app no se toca). Se busca sola al abrir la pestaña.
+- Pestaña Extensiones (2.5, `Sources/Extensiones.swift`): complementos sueltos de `~/Library` y `/Library` por grupos, filtrados por tipo de archivo y sin `com.apple.*`, con su app (`Coincidencia.evaluar`, o «Del mismo fabricante que…»). Nada marcado. Extensiones de navegador solo informativas (`soloInfo` + `enFinder`, que mantiene la lupa): Chromium por `manifest.json`, Firefox/Zen/LibreWolf por `extensions.json` y Safari con `pluginkit`. Las que van dentro de una app (widgets, compartir…) no se listan.
+- Ficha de seguridad (2.5, `Sources/Seguridad.swift`): solo con una app elegida; se calcula aparte del análisis. `spctl -a -vv` (App Store, notarizada, sin verificar, firma dañada), firmante, sandbox y permisos de las dos TCC.db con su respuesta (`auth_value` 2 o 3 = permitido). La ubicación no está en TCC. Sustituye a las filas «Tiene permiso de…», que siguen con varias apps y ya no cuentan los denegados.
+- Carpetas de apps (2.5): `Ajustes.carpetasApps`. Se recuerdan los Bundle ID (con Team ID) de cada carpeta añadida (`appsDeCarpetas`) para que un disco desconectado no convierta sus datos en huérfanos.
+- Plazo de «sin usar» (2.5): `Ajustes.mesesSinUso` (1, 3, 6 o 12).
+- Las pestañas van en dos filas de tres (`SelectorModo`), porque seis no caben en una.
 - Perfiles de configuración (2.4): `profiles show -type configuration -output stdout-xml` como usuario y, si está activada la Librería de root, también como administrador (perfiles de todo el Mac). Sección informativa en Arranque con botón a Ajustes y resto informativo en el análisis de la app si el identificador coincide (en `Sistema.restos`).
 - Tamaño con datos (2.4): tercera pasada al cargar apps (`Apps.tamanoDatos`): carpetas con su Bundle ID en Containers, Application Scripts, Application Support, Caches, HTTPStorages, WebKit, Saved Application State, Preferences y Logs; las de su nombre si ninguna otra app se llama igual; y sus Group Containers no compartidos. Orden «Con datos» y en la cabecera «X + Y de datos». Es una estimación; el análisis completo encuentra más.
 - Atajos (2.4, menú Acciones): ⌘F buscador de apps (`@FocusState` en `CampoBusqueda`), ⌘R volver a buscar en la pestaña actual, ⌘⌫ confirmar borrado de lo marcado (si hay un campo de texto activo, borra el texto como siempre).
@@ -76,6 +81,7 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 
 ## Historial
 
+- 2.5: pestaña Extensiones, ficha de seguridad, carpetas de apps y plazo de «sin usar». Pestañas en dos filas. Arranque ya no se queda cargando si se abre antes de leer las apps.
 - 2.4.1: Arranque ya no atribuye a una app lo que solo es del mismo fabricante (el actualizador de Google salía como «Gemini»): sale con el nombre de su .app/.bundle, su icono y «Compartido · de Chrome, Gemini». El interruptor lee también lo desactivado en Ajustes › Ítems de inicio › Actividad en segundo plano (no queda en `print-disabled`): activo = sin desactivar con launchctl **y** cargado (`launchctl list` para agentes, `launchctl print system/etiqueta` para servicios). Si al activar macOS no lo carga, se avisa y se abre ese panel.
 - 2.4: pestaña Arranque (interruptor, Finder y Papelera), perfiles de configuración, orden por tamaño con datos y atajos ⌘F, ⌘R y ⌘⌫. Barra lateral algo más ancha para las cinco pestañas.
 - 2.3: apps duplicadas (con datos protegidos para la copia que se queda), menú del clic derecho en los restos con vista rápida y exclusión, y «Copiar lista».
@@ -100,6 +106,7 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 
 ## Pendiente de comprobar en el Mac
 
+- 2.5: ficha (App Store, notarizada y app propia; permisos permitidos y denegados), Extensiones (nombres de Chrome y Safari), carpeta añadida y disco desconectado, plazo y pestañas en dos filas.
 - 2.4.1: que lo apagado en Ajustes salga como «Desactivado en Ajustes» y los servicios (daemons) salgan con su estado real (depende de que `launchctl print system/…` funcione sin contraseña).
 - 2.4: Arranque (que desactivar/activar agentes y servicios funcione y se mantenga tras reiniciar; quitar y volver a añadir ítems de inicio; Papelera y devolver desde el Historial), perfiles (salida de `profiles` como usuario), «Con datos», atajos y que las cinco pestañas quepan en la barra lateral.
 
@@ -125,6 +132,9 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 - Librería de root, restaurar desde el historial y quitar del Dock.
 
 ## Ideas pendientes
+
+- 2.6: buscar actualizaciones (App Store, Homebrew y Sparkle), solo avisar. Propuesta el 23/12, sin confirmar.
+- El usuario no quiso los atajos ⌘1 a ⌘6 para las pestañas (23/12).
 
 - No se tocan a propósito: extensiones instaladas desde la tienda del navegador (se quitan en el navegador), Documentos/Escritorio, ~/Library/CloudStorage (archivos del usuario), llavero.
 

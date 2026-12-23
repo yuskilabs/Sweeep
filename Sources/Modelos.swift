@@ -118,6 +118,7 @@ struct Resto: Identifiable, Hashable {
     var etiqueta: String?        // texto de la insignia en lugar del nivel de confianza
     var abierta = false          // Limpieza: la app está abierta (se limpia igual, sin cerrarla)
     var sinMarcar = false        // se enseña sin marcar, sin aviso (llavero, copias del iPhone)
+    var enFinder = false         // es informativo pero existe en el disco: la lupa funciona
     var llavero: [String]?       // [servicio, cuenta] de una contraseña genérica del llavero
 
     var marcadoPorDefecto: Bool { !compartido && aviso == nil && !soloInfo && !sinMarcar }

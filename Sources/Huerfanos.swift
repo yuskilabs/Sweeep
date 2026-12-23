@@ -44,6 +44,7 @@ enum Huerfanos {
         }
         idsSpotlight().forEach(conocer)
         idsCarpetasSistema().forEach(conocer)
+        Apps.idsNoDisponibles().forEach(conocer)   // apps de un disco que ahora no está conectado
         let (c, pkgs) = Buscador.ejecutar("/usr/sbin/pkgutil", ["--pkgs"])
         if c == 0 { pkgs.split(separator: "\n").forEach { conocer(String($0)) } }
         Log.write("huérfanos: \(ids.count) identificadores conocidos, \(fabricantes.count) fabricantes, \(teams.count) Team ID")

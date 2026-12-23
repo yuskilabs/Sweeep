@@ -12,7 +12,7 @@ final class Store: ObservableObject {
     static let shared = Store()
 
     enum Modo: String, CaseIterable, Identifiable {
-        case apps = "Apps", huerfanos = "Huérfanos", limpieza = "Limpieza", arranque = "Arranque", historial = "Historial"
+        case apps = "Apps", huerfanos = "Huérfanos", limpieza = "Limpieza", arranque = "Arranque", extensiones = "Extensiones", historial = "Historial"
         var id: String { rawValue }
     }
 
@@ -27,8 +27,12 @@ final class Store: ObservableObject {
     }
 
     enum Filtro: String, CaseIterable, Identifiable {
-        case todas = "Todas las apps", intel = "Solo Intel (Rosetta)", olvidadas = "Sin usar en 3 meses", duplicadas = "Duplicadas"
+        case todas = "Todas las apps", intel = "Solo Intel (Rosetta)", olvidadas = "Sin usar", duplicadas = "Duplicadas"
         var id: String { rawValue }
+        /// El plazo de «sin usar» se elige en Ajustes.
+        var titulo: String {
+            self == .olvidadas ? "Sin usar en \(Ajustes.plazo(Ajustes.shared.mesesSinUso))" : rawValue
+        }
     }
 
     @Published var modo: Modo = .apps
@@ -64,6 +68,13 @@ final class Store: ObservableObject {
     @Published var cambiandoArranque: Set<String> = []
     @Published var arranqueABorrar: ElementoArranque?
     @Published var perfiles: [PerfilConfiguracion] = []
+
+    @Published var extensiones: [Resto] = []
+    @Published var marcadosExtensiones: Set<String> = []
+    @Published var buscandoExtensiones = false
+    @Published var extensionesBuscadas = false
+
+    @Published var ficha: FichaSeguridad?      // de la app seleccionada, si solo hay una
 
     @Published var historial: [EntradaHistorial] = []
     @Published var accesoTotal = true
@@ -112,7 +123,7 @@ final class Store: ObservableObject {
         case .todas: break
         case .intel: lista = lista.filter { $0.arquitectura == .intel }
         case .olvidadas:
-            let limite = Date().addingTimeInterval(-90 * 24 * 3600)
+            let limite = Calendar.current.date(byAdding: .month, value: -Ajustes.shared.mesesSinUso, to: Date()) ?? Date()
             lista = lista.filter { ($0.ultimoUso ?? .distantPast) < limite }
         case .duplicadas:
             let d = duplicadas
@@ -155,7 +166,7 @@ final class Store: ObservableObject {
             switch filtro {
             case .intel: return "Ninguna app necesita Rosetta. Todas están listas para los próximos macOS."
             case .duplicadas: return "No tienes ninguna app repetida."
-            default: return "No hay apps sin usar en los últimos 3 meses."
+            default: return "Has usado todas tus apps en el último plazo de \(Ajustes.plazo(Ajustes.shared.mesesSinUso))."
             }
         }
         if filtro == .duplicadas {
@@ -179,6 +190,7 @@ final class Store: ObservableObject {
         case .limpieza: titulo = "Limpieza"
         case .historial: titulo = "Historial"
         case .arranque: titulo = "Arranque"
+        case .extensiones: titulo = "Extensiones"
         }
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         var t = "Sweeep \(version) · \(titulo) · \(Formato.fecha.string(from: Date()))\n"
@@ -207,6 +219,7 @@ final class Store: ObservableObject {
         restos.removeAll { $0.id == r.id }; marcados.remove(r.id)
         huerfanos.removeAll { $0.id == r.id }; marcadosHuerfanos.remove(r.id)
         limpieza.removeAll { $0.id == r.id }; marcadosLimpieza.remove(r.id)
+        extensiones.removeAll { $0.id == r.id }; marcadosExtensiones.remove(r.id)
         Log.write("excluido \(r.url.path)")
     }
 
@@ -222,7 +235,16 @@ final class Store: ObservableObject {
         cola.async {
             let rapida = Apps.instaladas()
             DispatchQueue.main.async {
-                self.apps = rapida
+                // Las apps abiertas desde otro sitio (arrastradas o desde el Finder) siguen mientras estén elegidas.
+                let ids = Set(rapida.map(\.id))
+                let sueltas = self.apps.filter {
+                    self.seleccionadas.contains($0.id) && !ids.contains($0.id) && FileManager.default.fileExists(atPath: $0.url.path)
+                }
+                self.apps = sueltas.isEmpty ? rapida : (rapida + sueltas).sorted {
+                    $0.nombreVisible.localizedCaseInsensitiveCompare($1.nombreVisible) == .orderedAscending
+                }
+                let quedan = self.seleccionadas.intersection(self.apps.map(\.id))
+                if quedan != self.seleccionadas { self.seleccionadas = quedan }
                 self.cargandoApps = false
                 self.completandoApps = true
             }
@@ -255,6 +277,7 @@ final class Store: ObservableObject {
         let gen = generacion
         restos = []
         marcados = []
+        ficha = nil
         guard !elegidas.isEmpty else { analizando = false; return }
         analizando = true
         let ids = Set(elegidas.map(\.id))
@@ -269,6 +292,8 @@ final class Store: ObservableObject {
                 let copias = otras.filter { $0.bundleID.lowercased() == completa.bundleID.lowercased() }
                 for var r in Buscador.restos(de: completa, otras: otras) {
                     if varias { r.dueno = completa.nombreVisible }
+                    // Con una sola app, los permisos ya salen en la ficha de seguridad.
+                    else if r.id.hasPrefix("/private/var/db/tcc-info/") { continue }
                     if let c = copias.first, r.categoria != .app {
                         // Hay otra copia instalada que sigue usando los mismos datos.
                         r.compartido = true
@@ -288,6 +313,12 @@ final class Store: ObservableObject {
                 self.restos = r
                 self.marcados = Set(r.filter { $0.marcadoPorDefecto }.map(\.id))
                 self.analizando = false
+            }
+            // La ficha va aparte: comprobar la firma de una app grande tarda.
+            guard !varias, let app = completas.first else { return }
+            DispatchQueue.global(qos: .userInitiated).async {
+                let f = Seguridad.ficha(app)
+                DispatchQueue.main.async { if gen == self.generacion { self.ficha = f } }
             }
         }
     }
@@ -411,6 +442,7 @@ final class Store: ObservableObject {
         case .huerfanos: if !buscandoHuerfanos { buscarHuerfanos() }
         case .limpieza: if !buscandoLimpieza { buscarLimpieza() }
         case .arranque: if !buscandoArranque { buscarArranque() }
+        case .extensiones: if !buscandoExtensiones { buscarExtensiones() }
         case .historial: break
         }
     }
@@ -423,10 +455,27 @@ final class Store: ObservableObject {
         }
         guard !borrando, !confirmando else { return }
         switch modo {
-        case .apps, .huerfanos, .limpieza:
+        case .apps, .huerfanos, .limpieza, .extensiones:
             if modo == .apps && (analizando || seleccionadas.isEmpty) { return }
             if !seleccionados(modo).isEmpty { pedirConfirmacion(modo) }
         default: break
+        }
+    }
+
+    // MARK: - Extensiones
+
+    func buscarExtensiones() {
+        buscandoExtensiones = true
+        marcadosExtensiones = []
+        let instaladas = apps
+        cola.async {
+            let r = Extensiones.buscar(instaladas: instaladas.map(Apps.completar))
+            Log.write("extensiones: \(r.count) elementos")
+            DispatchQueue.main.async {
+                self.extensiones = r
+                self.buscandoExtensiones = false
+                self.extensionesBuscadas = true
+            }
         }
     }
 
@@ -510,6 +559,7 @@ final class Store: ObservableObject {
         let base: [Resto]
         switch m {
         case .huerfanos: base = huerfanos.filter { marcadosHuerfanos.contains($0.id) }
+        case .extensiones: base = extensiones.filter { marcadosExtensiones.contains($0.id) }
         case .limpieza: base = limpieza.filter { marcadosLimpieza.contains($0.id) }
         default: base = restosVisibles.filter { marcados.contains($0.id) }
         }
@@ -562,7 +612,7 @@ final class Store: ObservableObject {
         let appsAfectadas = m == .apps ? appsSeleccionadas : []
         let cerrar = (restablecer || sel.contains(where: { $0.categoria == .app })) ? appsAfectadas : []
         let base = appsAfectadas.count == 1 ? appsAfectadas[0].nombreVisible : "\(appsAfectadas.count) apps"
-        let nombre = m == .apps ? (restablecer ? "\(base) (restablecida)" : base) : (m == .limpieza ? "Limpieza de cachés e instaladores" : "Restos huérfanos")
+        let nombre = m == .apps ? (restablecer ? "\(base) (restablecida)" : base) : (m == .limpieza ? "Limpieza de cachés e instaladores" : m == .extensiones ? "Extensiones" : "Restos huérfanos")
         borrando = true
         cola.async {
             let r = Borrador.borrar(sel, apps: cerrar)
@@ -599,6 +649,9 @@ final class Store: ObservableObject {
         } else if m == .limpieza {
             limpieza.removeAll { movidos.contains($0.id) }
             marcadosLimpieza.subtract(movidos)
+        } else if m == .extensiones {
+            extensiones.removeAll { movidos.contains($0.id) }
+            marcadosExtensiones.subtract(movidos)
         } else if m == .arranque {
             // La lista la actualiza borrarArranque.
         } else {

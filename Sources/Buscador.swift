@@ -319,7 +319,7 @@ enum Buscador {
         }
         var r = Resto(url: URL(fileURLWithPath: "/private/var/db/tcc/" + h.app.bundleID), categoria: .permisos,
                       confianza: .seguro, motivo: "Se restablecen con tccutil (macOS volverá a preguntar)")
-        r.titulo = "Permisos concedidos a la app"
+        r.titulo = "Permisos de privacidad de la app"
         r.detalle = nombres.joined(separator: ", ")
         r.tcc = seguros
         r.requiereAdmin = !sistema.isEmpty
@@ -327,7 +327,8 @@ enum Buscador {
         // Aviso aparte de los permisos delicados, con un botón a su panel
         let claves = Set(servicios.map { $0.hasPrefix("kTCCService") ? String($0.dropFirst("kTCCService".count)) : $0 })
         var vistos = Set<String>()
-        for (s, panel) in panelesTCC where claves.contains(s) {
+        let concedidos = Set((Seguridad.permisos(h.app) ?? []).filter(\.concedido).map(\.servicio))
+        for (s, panel) in panelesTCC where claves.contains(s) && concedidos.contains(s) {
             let nombre = nombresTCC[s] ?? s
             guard vistos.insert(nombre).inserted else { continue }
             var i = Resto(url: URL(fileURLWithPath: "/private/var/db/tcc-info/" + h.app.bundleID + "/" + s), categoria: .permisos,

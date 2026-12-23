@@ -21,7 +21,7 @@ enum Limpieza {
         case grupoCaches: return "clock.arrow.circlepath"
         case grupoRegistros: return "doc.text"
         case grupoCopias: return "iphone"
-        default: return "exclamationmark.triangle"
+        default: return Extensiones.iconoGrupo(g) ?? "exclamationmark.triangle"
         }
     }
 
