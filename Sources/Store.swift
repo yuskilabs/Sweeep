@@ -12,7 +12,7 @@ final class Store: ObservableObject {
     static let shared = Store()
 
     enum Modo: String, CaseIterable, Identifiable {
-        case apps = "Apps", huerfanos = "Huérfanos", limpieza = "Limpieza", espacio = "Espacio", actualizaciones = "Actualizaciones", arranque = "Arranque", extensiones = "Extensiones", historial = "Historial"
+        case resumen = "Resumen", apps = "Apps", huerfanos = "Huérfanos", limpieza = "Limpieza", espacio = "Espacio", actualizaciones = "Actualizaciones", arranque = "Arranque", extensiones = "Extensiones", historial = "Historial"
         var id: String { rawValue }
     }
 
@@ -123,8 +123,8 @@ final class Store: ObservableObject {
         case .todas: break
         case .intel: lista = lista.filter { $0.arquitectura == .intel }
         case .olvidadas:
-            let limite = Calendar.current.date(byAdding: .month, value: -Ajustes.shared.mesesSinUso, to: Date()) ?? Date()
-            lista = lista.filter { ($0.ultimoUso ?? .distantPast) < limite }
+            let o = Set(olvidadas.map(\.id))
+            lista = lista.filter { o.contains($0.id) }
         case .duplicadas:
             let d = duplicadas
             lista = lista.filter { d.contains($0.id) }.sorted {
@@ -192,6 +192,7 @@ final class Store: ObservableObject {
         case .arranque: titulo = "Arranque"
         case .extensiones: titulo = "Extensiones"
         case .espacio: titulo = "Espacio"
+        case .resumen: titulo = "Resumen"
         case .actualizaciones: titulo = "Actualizaciones"
         }
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
@@ -450,7 +451,10 @@ final class Store: ObservableObject {
         case .limpieza: if !buscandoLimpieza { buscarLimpieza() }
         case .arranque: if !buscandoArranque { buscarArranque() }
         case .extensiones: if !buscandoExtensiones { buscarExtensiones() }
-        case .espacio: if !EspacioStore.shared.analizando { EspacioStore.shared.analizar() }
+        case .espacio:
+            if EspacioStore.shared.vista == .duplicados { if !DuplicadosStore.shared.buscando { DuplicadosStore.shared.buscar() } }
+            else if !EspacioStore.shared.analizando { EspacioStore.shared.analizar() }
+        case .resumen: revisarTodo()
         case .actualizaciones: if !cargandoApps { NovedadesStore.shared.buscar(apps) }
         case .historial: break
         }
@@ -547,6 +551,26 @@ final class Store: ObservableObject {
         }
     }
 
+    // MARK: - Resumen
+
+    @Published var revisado = false
+
+    /// Apps que no se abren desde hace el plazo elegido en Ajustes.
+    var olvidadas: [AppInfo] {
+        let limite = Calendar.current.date(byAdding: .month, value: -Ajustes.shared.mesesSinUso, to: Date()) ?? Date()
+        return apps.filter { ($0.ultimoUso ?? .distantPast) < limite }
+    }
+
+    /// Lanza todas las búsquedas. No borra nada.
+    func revisarTodo() {
+        guard !cargandoApps, !borrando else { return }
+        revisado = true
+        if !buscandoLimpieza { buscarLimpieza() }
+        if !buscandoHuerfanos { buscarHuerfanos() }
+        if !buscandoArranque { buscarArranque() }
+        NovedadesStore.shared.buscar(apps)
+    }
+
     // MARK: - Reparaciones
 
     @Published var reparando: Reparacion?
@@ -571,7 +595,7 @@ final class Store: ObservableObject {
         let base: [Resto]
         switch m {
         case .huerfanos: base = huerfanos.filter { marcadosHuerfanos.contains($0.id) }
-        case .espacio: base = EspacioStore.shared.restos
+        case .espacio: base = EspacioStore.shared.vista == .duplicados ? DuplicadosStore.shared.restos : EspacioStore.shared.restos
         case .extensiones: base = extensiones.filter { marcadosExtensiones.contains($0.id) }
         case .limpieza: base = limpieza.filter { marcadosLimpieza.contains($0.id) }
         default: base = restosVisibles.filter { marcados.contains($0.id) }
@@ -625,10 +649,12 @@ final class Store: ObservableObject {
         let appsAfectadas = m == .apps ? appsSeleccionadas : []
         let cerrar = (restablecer || sel.contains(where: { $0.categoria == .app })) ? appsAfectadas : []
         let base = appsAfectadas.count == 1 ? appsAfectadas[0].nombreVisible : "\(appsAfectadas.count) apps"
-        let nombre = m == .apps ? (restablecer ? "\(base) (restablecida)" : base) : (m == .limpieza ? "Limpieza de cachés e instaladores" : m == .extensiones ? "Extensiones" : m == .espacio ? "Espacio" : "Restos huérfanos")
+        let nombre = m == .apps ? (restablecer ? "\(base) (restablecida)" : base) : (m == .limpieza ? "Limpieza de cachés e instaladores" : m == .extensiones ? "Extensiones" : m == .espacio ? (EspacioStore.shared.vista == .duplicados ? "Archivos duplicados" : "Espacio") : "Restos huérfanos")
+        let (bien, cambiados) = m == .espacio && EspacioStore.shared.vista == .duplicados ? DuplicadosStore.shared.separar(sel) : (sel, [])
         borrando = true
         cola.async {
-            let r = Borrador.borrar(sel, apps: cerrar)
+            var r = Borrador.borrar(bien, apps: cerrar)
+            r.fallos += cambiados.map { ($0, "ha cambiado desde la búsqueda, o ya no está la copia que se conserva") }
             DispatchQueue.main.async { self.terminarBorrado(r, modo: m, nombre: nombre) }
         }
     }
@@ -667,6 +693,7 @@ final class Store: ObservableObject {
             marcadosExtensiones.subtract(movidos)
         } else if m == .espacio {
             EspacioStore.shared.quitar(movidos)
+            DuplicadosStore.shared.quitar(movidos)
         } else if m == .arranque {
             // La lista la actualiza borrarArranque.
         } else {

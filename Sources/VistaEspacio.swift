@@ -12,7 +12,11 @@ struct VistaEspacio: View {
         VStack(spacing: 0) {
             cabecera
             Divider()
-            if esp.analizando {
+            if esp.vista == .duplicados {
+                controles
+                Divider()
+                ListaDuplicados()
+            } else if esp.analizando {
                 VStack(spacing: 12) {
                     Spacer()
                     ProgressView()
@@ -32,6 +36,7 @@ struct VistaEspacio: View {
                     Text("Pulsa «Analizar» para ver qué ocupa más.").foregroundStyle(.secondary)
                     Text("Solo se mide: no se abre ni se borra nada. Puede tardar un minuto si tienes muchos archivos.")
                         .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 440)
+                    Button("Buscar archivos repetidos…") { esp.vista = .duplicados }
                     Spacer()
                 }
                 .frame(maxWidth: .infinity)
@@ -59,21 +64,23 @@ struct VistaEspacio: View {
                 }
             }
             Spacer()
-            Menu {
-                Button("Tu carpeta") { esp.analizar(AnalisisEspacio.home) }
-                Button("Todo el Mac") { esp.analizar("/") }
-                Divider()
-                Button("Otra carpeta o disco…") { esp.elegirCarpeta() }
-            } label: {
-                Text(esp.origen == AnalisisEspacio.home ? "Tu carpeta" : esp.origen == "/" ? "Todo el Mac" : (esp.origen as NSString).lastPathComponent)
+            if esp.vista != .duplicados {
+                Menu {
+                    Button("Tu carpeta") { esp.analizar(AnalisisEspacio.home) }
+                    Button("Todo el Mac") { esp.analizar("/") }
+                    Divider()
+                    Button("Otra carpeta o disco…") { esp.elegirCarpeta() }
+                } label: {
+                    Text(esp.origen == AnalisisEspacio.home ? "Tu carpeta" : esp.origen == "/" ? "Todo el Mac" : (esp.origen as NSString).lastPathComponent)
+                }
+                .fixedSize()
+                .disabled(esp.analizando || store.borrando)
+                Button { esp.analizar() } label: {
+                    Label(esp.raiz == nil ? "Analizar" : "Volver a analizar", systemImage: "magnifyingglass")
+                }
+                .controlSize(.large)
+                .disabled(esp.analizando || store.borrando)
             }
-            .fixedSize()
-            .disabled(esp.analizando || store.borrando)
-            Button { esp.analizar() } label: {
-                Label(esp.raiz == nil ? "Analizar" : "Volver a analizar", systemImage: "magnifyingglass")
-            }
-            .controlSize(.large)
-            .disabled(esp.analizando || store.borrando)
         }
         .padding(16)
     }
@@ -87,7 +94,9 @@ struct VistaEspacio: View {
             .labelsHidden()
             .fixedSize()
             if esp.vista == .carpetas {
-                Migas()
+                if esp.raiz != nil { Migas() } else { Spacer() }
+            } else if esp.vista == .duplicados {
+                Spacer()
             } else {
                 Spacer()
                 Picker("Sin abrir ni cambiar en", selection: $esp.mesesAntiguo) {
@@ -277,14 +286,15 @@ struct BarraProporcion: View {
 struct BarraEspacio: View {
     @EnvironmentObject var store: Store
     @ObservedObject var esp = EspacioStore.shared
+    @ObservedObject var dup = DuplicadosStore.shared
 
     var body: some View {
         let sel = store.seleccionados(.espacio)
         let total = sel.reduce(Int64(0)) { $0 + $1.tamano }
         HStack(spacing: 12) {
-            BotonMarcar(titulo: "Desmarcar todo", icono: "square") { esp.marcados = [:] }
+            BotonMarcar(titulo: "Desmarcar todo", icono: "square") { if esp.vista == .duplicados { dup.marcados = [] } else { esp.marcados = [:] } }
                 .disabled(sel.isEmpty)
-            if esp.sinPermiso > 0 && !esp.analizando {
+            if esp.sinPermiso > 0 && !esp.analizando && esp.vista != .duplicados {
                 Text(esp.sinPermiso == 1 ? "1 carpeta no se pudo leer" : "\(esp.sinPermiso) carpetas no se pudieron leer")
                     .font(.caption).foregroundStyle(.secondary)
             }
@@ -300,7 +310,7 @@ struct BarraEspacio: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .tint(.red)
-            .disabled(sel.isEmpty || store.borrando || esp.analizando)
+            .disabled(sel.isEmpty || store.borrando || (esp.vista == .duplicados ? dup.buscando : esp.analizando))
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)

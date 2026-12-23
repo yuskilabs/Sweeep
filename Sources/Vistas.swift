@@ -51,6 +51,7 @@ struct ContentView: View {
             VStack(spacing: 0) {
                 if !store.accesoTotal { AvisoAcceso() }
                 switch store.modo {
+                case .resumen: VistaResumen()
                 case .apps: DetalleApp()
                 case .huerfanos: VistaHuerfanos()
                 case .limpieza: VistaLimpieza()
@@ -157,6 +158,9 @@ struct BarraLateral: View {
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 10)
                     .padding(.top, 6)
+            } else if store.modo == .resumen {
+                TextoLateral(icono: "wand.and.stars",
+                             texto: "Un vistazo a todo el Mac: qué puedes limpiar, qué apps no usas y cuáles se han quedado atrás.")
             } else if store.modo == .limpieza {
                 TextoLateral(icono: "sparkles",
                              texto: "Cachés y registros de tus apps, herramientas de desarrollo e IA, instaladores y descargas a medias. No toca ajustes ni datos.")
