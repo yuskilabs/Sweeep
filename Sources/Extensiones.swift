@@ -73,6 +73,9 @@ enum Extensiones {
                     if let (app, deFabricante) = dueno(u, bid: bid, huellas) {
                         r.icono = app.url.path
                         r.motivo = (deFabricante ? "Del mismo fabricante que \(app.nombreVisible)" : "De \(app.nombreVisible)") + version
+                    } else if let app = parecida(u, huellas) {
+                        r.icono = app.url.path
+                        r.motivo = "Puede ser de \(app.nombreVisible), por el nombre" + version
                     } else {
                         r.motivo = "Ninguna app instalada lo reconoce como suyo; puede ser un complemento independiente" + version
                     }
@@ -93,6 +96,20 @@ enum Extensiones {
             }
         }
         return mejor.map { ($0.h.app, $0.r.tipo.compartible) }
+    }
+
+    /// La app con el nombre más largo por el que empieza el del complemento («Claude - ask» → Claude).
+    static func parecida(_ u: URL, _ huellas: [Huella]) -> AppInfo? {
+        huellas.compactMap { h in Coincidencia.evaluar(u.lastPathComponent, h, informes: false).map { (h, $0) } }
+            .filter { $0.1.tipo == .parecido }
+            .max { $0.1.fuerza < $1.1.fuerza }?.0.app
+    }
+
+    /// Nombre que el usuario dio a cada perfil: «Local State» → profile.info_cache.<carpeta>.name
+    static func perfiles(_ raiz: URL) -> [String: String] {
+        let d = json(raiz.appendingPathComponent("Local State")) as? [String: Any]
+        let cache = (d?["profile"] as? [String: Any])?["info_cache"] as? [String: Any] ?? [:]
+        return cache.compactMapValues { ($0 as? [String: Any])?["name"] as? String }.filter { !$0.value.isEmpty }
     }
 
     // MARK: - Navegadores
@@ -132,6 +149,7 @@ enum Extensiones {
             let raiz = URL(fileURLWithPath: AS + n.carpeta)
             guard Buscador.esCarpeta(raiz) else { continue }
             let icono = appNavegador(n.bid)
+            let nombres = perfiles(raiz)
             for perfil in [raiz] + Buscador.contenido(raiz) {
                 let ext = perfil.appendingPathComponent("Extensions")
                 guard Buscador.esCarpeta(ext) else { continue }
@@ -145,7 +163,7 @@ enum Extensiones {
                         $0.lastPathComponent.compare($1.lastPathComponent, options: .numeric) == .orderedAscending
                     }), let m = json(v.appendingPathComponent("manifest.json")) as? [String: Any], m["theme"] == nil else { continue }
                     let nombre = nombreChromium(m, v) ?? id
-                    let p = perfil == raiz ? "" : " · perfil \(perfil.lastPathComponent)"
+                    let p = perfil == raiz ? "" : " · perfil «\(nombres[perfil.lastPathComponent] ?? perfil.lastPathComponent)»"
                     res.append(deNavegador(u, nombre: nombre, detalle: "\(n.nombre)\(p) · versión \((m["version"] as? String) ?? "?")",
                                            motivo: "Se quita en \(n.nombre) › Extensiones", icono: icono))
                 }

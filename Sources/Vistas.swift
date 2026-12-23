@@ -171,8 +171,41 @@ struct BarraLateral: View {
                 TextoLateral(icono: "clock.arrow.circlepath",
                              texto: "Lo que Sweeep ha movido a la Papelera. Mientras no la vacíes, puedes devolverlo a su sitio.")
             }
+            AvisoActualizacion()
             BotonAjustes()
                 .padding(10)
+        }
+    }
+}
+
+/// Aviso de versión nueva, al pie de la barra lateral.
+struct AvisoActualizacion: View {
+    @ObservedObject var act = Actualizador.shared
+    @EnvironmentObject var store: Store
+
+    var body: some View {
+        switch act.estado {
+        case .disponible(let v):
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.down.circle.fill").foregroundColor(.turquesa)
+                Text("Sweeep \(v) disponible").font(.callout).lineLimit(1)
+                Spacer()
+                Button("Actualizar") { act.instalar(v) }
+                    .controlSize(.small)
+                    .disabled(store.borrando)
+                    .help("Descarga la versión nueva, comprueba su firma y vuelve a abrir Sweeep. La anterior va a la Papelera.")
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 8)
+        case .instalando(let v):
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Instalando Sweeep \(v)…").font(.callout)
+                Spacer()
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 8)
+        default: EmptyView()
         }
     }
 }
@@ -630,7 +663,8 @@ struct CabeceraGrupo: View {
                 .buttonStyle(.borderless)
                 .font(.caption)
             }
-            Text(Formato.tamano(grupo.total)).monospacedDigit()
+            // Los grupos solo informativos (extensiones de navegador) no miden nada.
+            if !borrables.isEmpty || grupo.total > 0 { Text(Formato.tamano(grupo.total)).monospacedDigit() }
         }
     }
 }

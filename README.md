@@ -37,6 +37,7 @@ Desinstalador sencillo para macOS. Borra una app y **todos** sus restos: contene
 - **Exclusiones**: carpetas o archivos que Sweeep no tocará nunca.
 - **Restos huérfanos**: archivos, permisos de privacidad e ítems de inicio de apps que ya no están instaladas.
 - **Historial** de lo que se ha movido a la Papelera.
+- **Se actualiza sola**: avisa cuando hay una versión nueva en GitHub y, con un clic, la descarga, comprueba que lleva la misma firma y vuelve a abrirse. La anterior va a la Papelera. El aviso se puede apagar en Ajustes.
 - Puedes arrastrar una app a la ventana o al icono del Dock.
 
 No se queda en segundo plano ni vigila la Papelera: la abres cuando quieres desinstalar algo.
