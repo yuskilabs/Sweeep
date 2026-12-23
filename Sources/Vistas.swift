@@ -274,8 +274,7 @@ struct FilaApp: View {
 
     var body: some View {
         HStack(spacing: 9) {
-            Image(nsImage: store.icono(app.url))
-                .resizable()
+            IconoArchivo(app.url.path)
                 .frame(width: 26, height: 26)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
@@ -408,8 +407,7 @@ struct Cabecera: View {
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 14) {
                 if let app = store.appActual {
-                    Image(nsImage: store.icono(app.url))
-                        .resizable()
+                    IconoArchivo(app.url.path)
                         .frame(width: 56, height: 56)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(app.nombreVisible).font(.title2.bold())
@@ -420,7 +418,7 @@ struct Cabecera: View {
                 } else {
                     HStack(spacing: -14) {
                         ForEach(store.appsSeleccionadas.prefix(6)) { a in
-                            Image(nsImage: store.icono(a.url)).resizable().frame(width: 46, height: 46)
+                            IconoArchivo(a.url.path).frame(width: 46, height: 46)
                         }
                     }
                     VStack(alignment: .leading, spacing: 3) {
@@ -699,12 +697,10 @@ struct FilaResto: View {
                     .toggleStyle(.checkbox)
             }
             if let i = resto.icono {
-                Image(nsImage: NSWorkspace.shared.icon(forFile: i))
-                    .resizable()
+                IconoArchivo(i)
                     .frame(width: 22, height: 22)
             } else if resto.esArchivo {
-                Image(nsImage: NSWorkspace.shared.icon(forFile: resto.url.path))
-                    .resizable()
+                IconoArchivo(resto.url.path)
                     .frame(width: 18, height: 18)
             } else {
                 Image(systemName: resto.categoria.icono)
@@ -1212,11 +1208,11 @@ struct FilaArranque: View {
         HStack(spacing: 10) {
             Group {
                 if let a = e.app {
-                    Image(nsImage: store.icono(a.url)).resizable()
+                    IconoArchivo(a.url.path)
                 } else if let i = e.iconoPrograma {
-                    Image(nsImage: NSWorkspace.shared.icon(forFile: i)).resizable()
+                    IconoArchivo(i)
                 } else if e.tipo == .itemInicio && e.programaExiste {
-                    Image(nsImage: NSWorkspace.shared.icon(forFile: e.url.path)).resizable()
+                    IconoArchivo(e.url.path)
                 } else {
                     Image(systemName: e.tipo.icono).resizable().scaledToFit().foregroundStyle(.secondary).padding(3)
                 }

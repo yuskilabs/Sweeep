@@ -128,7 +128,7 @@ struct FilaNovedad: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(nsImage: store.icono(n.app.url)).resizable().frame(width: 30, height: 30)
+            IconoArchivo(n.app.url.path).frame(width: 30, height: 30)
             VStack(alignment: .leading, spacing: 2) {
                 Text(n.app.nombreVisible).lineLimit(1)
                 Text(n.origen).font(.caption).foregroundStyle(.secondary)

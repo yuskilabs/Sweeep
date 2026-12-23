@@ -228,7 +228,7 @@ struct FilaEspacio: View {
                     .toggleStyle(.checkbox)
                     .frame(width: 16)
             }
-            Image(nsImage: store.icono(url)).resizable().frame(width: 20, height: 20)
+            IconoArchivo(url.path).frame(width: 20, height: 20)
             VStack(alignment: .leading, spacing: 3) {
                 Text(nodo.nombre).lineLimit(1).truncationMode(.middle)
                 Text(detalle).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)

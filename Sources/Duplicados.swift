@@ -316,7 +316,7 @@ struct ListaDuplicados: View {
             Toggle("", isOn: Binding(get: { dup.marcados.contains(c.ruta) }, set: { dup.marcar(c, g, $0) }))
                 .labelsHidden().toggleStyle(.checkbox).disabled(!puede)
                 .help(puede ? "" : "Tiene que quedar al menos una copia")
-            Image(nsImage: store.icono(url)).resizable().frame(width: 20, height: 20)
+            IconoArchivo(url.path).frame(width: 20, height: 20)
             VStack(alignment: .leading, spacing: 2) {
                 Text(url.lastPathComponent).lineLimit(1).truncationMode(.middle)
                 Text("\(Formato.ruta(url.deletingLastPathComponent())) · cambiado \(Formato.relativa.localizedString(for: c.modificado, relativeTo: Date()))")

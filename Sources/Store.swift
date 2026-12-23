@@ -87,7 +87,6 @@ final class Store: ObservableObject {
 
     private var modoConfirmacion: Modo = .apps
     private var generacion = 0
-    private var iconos: [String: NSImage] = [:]
     private let cola = DispatchQueue(label: "sweeep.trabajo", qos: .userInitiated)
 
     init() {
@@ -229,13 +228,6 @@ final class Store: ObservableObject {
         for i in limpieza.indices { limpieza[i].proteger(excluidos: [r.id]) }
         for i in extensiones.indices { extensiones[i].proteger(excluidos: [r.id]) }
         Log.write("excluido \(r.url.path)")
-    }
-
-    func icono(_ u: URL) -> NSImage {
-        if let i = iconos[u.path] { return i }
-        let i = NSWorkspace.shared.icon(forFile: u.path)
-        iconos[u.path] = i
-        return i
     }
 
     func cargarApps() {

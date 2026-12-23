@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 var fallos = 0
 func ok(_ c: Bool, _ t: String) { print(c ? "ok   " : "FALLO", t); if !c { fallos += 1 } }
-/// Espera sin bloquear: con un bucle anidado, las listas de SwiftUI se quedan colgadas (cosa de la prueba, no de la app).
+/// Espera sin bloquear el hilo principal.
 @MainActor func esperar(_ s: Double, hasta: () -> Bool = { false }) async {
     let f = Date().addingTimeInterval(s)
     while Date() < f && !hasta() { try? await Task.sleep(nanoseconds: 50_000_000) }
