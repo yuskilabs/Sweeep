@@ -11,6 +11,7 @@ final class Ajustes: ObservableObject {
     @Published var menuFinder = true { didSet { guardar(menuFinder, "menuFinder"); if !cargando { aplicarMenuFinder() } } }
     @Published var estadoMenuFinder = ""
     @Published var quitarDelDock = true { didSet { guardar(quitarDelDock, "quitarDelDock") } }
+    @Published var buscarActualizaciones = true { didSet { guardar(buscarActualizaciones, "buscarActualizaciones") } }
     @Published var forzarCierre = false { didSet { guardar(forzarCierre, "forzarCierre") } }
     @Published var usarHomebrew = true { didSet { guardar(usarHomebrew, "usarHomebrew"); if usarHomebrew && !cargando { Homebrew.cargar() } } }
     @Published var buscarEnRoot = false { didSet { guardar(buscarEnRoot, "buscarEnRoot"); if !cargando { Root.reiniciar() } } }
@@ -39,6 +40,7 @@ final class Ajustes: ObservableObject {
         menuFinder = leer("menuFinder", true)
         quitarDelDock = leer("quitarDelDock", true)
         forzarCierre = leer("forzarCierre", false)
+        buscarActualizaciones = leer("buscarActualizaciones", true)
         usarHomebrew = leer("usarHomebrew", true)
         buscarEnRoot = leer("buscarEnRoot", false)
         mostrarSistema = leer("mostrarSistema", true)

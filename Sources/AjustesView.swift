@@ -1,6 +1,38 @@
 import SwiftUI
 import AppKit
 
+/// Línea de estado de la actualización, con su botón.
+struct EstadoActualizacion: View {
+    @ObservedObject var act = Actualizador.shared
+    @EnvironmentObject var store: Store
+
+    var texto: String {
+        switch act.estado {
+        case .sinBuscar: return "Tienes la \(Actualizador.versionActual)"
+        case .buscando: return "Buscando…"
+        case .alDia: return "Tienes la última versión"
+        case .disponible(let v): return "Hay una versión nueva: \(v)"
+        case .instalando(let v): return "Instalando la \(v)…"
+        case .fallo(let t): return t
+        }
+    }
+
+    var body: some View {
+        HStack {
+            Text(texto).font(.caption).foregroundStyle(.secondary)
+            Spacer()
+            switch act.estado {
+            case .buscando, .instalando: ProgressView().controlSize(.small)
+            case .disponible(let v):
+                Button("Actualizar y reabrir") { act.instalar(v) }
+                    .controlSize(.small)
+                    .disabled(store.borrando)
+            default: Button("Buscar ahora") { act.buscar(manual: true) }.controlSize(.small)
+            }
+        }
+    }
+}
+
 struct AjustesView: View {
     @EnvironmentObject var ajustes: Ajustes
 
@@ -13,6 +45,17 @@ struct AjustesView: View {
                     Text("Versión \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
                         .foregroundStyle(.secondary)
                 }
+            }
+
+            Section("Actualizaciones") {
+                Toggle(isOn: $ajustes.buscarActualizaciones) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Avisar cuando haya una versión nueva de Sweeep")
+                        Text("Se mira en GitHub al abrir la app. No se instala nada hasta que pulses «Actualizar».")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                EstadoActualizacion()
             }
 
             Section("Finder") {

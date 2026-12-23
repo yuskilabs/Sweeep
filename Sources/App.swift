@@ -16,6 +16,9 @@ struct SweeepApp: App {
         .defaultSize(width: 1060, height: 720)
         .commands {
             CommandGroup(replacing: .newItem) {}
+            CommandGroup(after: .appInfo) {
+                Button("Buscar actualizaciones de Sweeep") { Actualizador.shared.buscar(manual: true) }
+            }
             CommandMenu("Acciones") {
                 Button("Buscar app") { store.enfocarBusqueda() }
                     .keyboardShortcut("f", modifiers: .command)
@@ -39,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         Ajustes.shared.prepararMenuFinder()
         if Ajustes.shared.usarHomebrew { Homebrew.cargar() }
+        Actualizador.shared.buscarSiToca()
     }
 
     /// Apps soltadas sobre el icono del Dock, «Abrir con › Sweeep» y enlaces sweeep:// del menú del Finder.
@@ -56,5 +60,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidBecomeActive(_ notification: Notification) {
         Store.shared.comprobarAcceso()
+        Actualizador.shared.buscarSiToca()
     }
 }
