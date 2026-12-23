@@ -141,7 +141,7 @@ enum Buscador {
                         guard let mc = Coincidencia.evaluar(c.lastPathComponent, h, oh, informes: false),
                               mc.confianza >= .probable, !mc.tipo.compartible else { continue }
                         add(Resto(url: c, categoria: ub.categoria, confianza: mc.confianza,
-                                  motivo: mc.motivo + " (dentro de «\(nombre)»)"))
+                                  motivo: mc.motivo + " (dentro de «\(nombre)»)", compartido: mc.compartido))
                     }
                 }
                 var r = Resto(url: u, categoria: ub.categoria, confianza: m.confianza, motivo: m.motivo, compartido: m.compartido)
@@ -169,20 +169,23 @@ enum Buscador {
         return Array(res.values)    // Store junta las de varias apps y llama a terminar()
     }
 
-    /// Quita lo que está dentro de otro resto, calcula tamaños y permisos y ordena.
+    /// Quita lo que está dentro de otro resto que ya va marcado, calcula tamaños y permisos y ordena.
     static func terminar(_ lista: [Resto]) -> [Resto] {
         let orden = lista.sorted { $0.id.count < $1.id.count }
-        var carpetas: [String] = []
+        var carpetas = Set<String>()
         var res: [Resto] = []
         let ajustes = Ajustes.shared
+        let excluidos = ajustes.exclusionesVigentes
         for var r in orden {
-            if carpetas.contains(where: { r.id.hasPrefix($0 + "/") }) { continue }
+            if r.dentroDe(carpetas) { continue }
             if (r.esArchivo || r.deRoot) && ajustes.estaExcluido(r.id) { continue }
             if r.esArchivo && !r.deRoot {
-                if esCarpeta(r.url) { carpetas.append(r.id) }
                 r.tamano = tamano(r.url)
                 r.requiereAdmin = requiereAdmin(r.url)
             }
+            r.proteger(excluidos: excluidos)
+            // Si la carpeta no va marcada (compartida con otra app, por ejemplo), lo de dentro se enseña aparte.
+            if r.esArchivo && !r.deRoot && r.marcadoPorDefecto && esCarpeta(r.url) { carpetas.insert(r.id) }
             res.append(r)
         }
         return res.sorted {
@@ -238,13 +241,14 @@ enum Buscador {
     static func comandos(_ app: AppInfo) -> [Resto] {
         var res: [Resto] = []
         let dirs = ["/usr/local/bin", "/opt/homebrew/bin", home + "/bin", home + "/.local/bin"]
-        let ruta = app.url.resolvingSymlinksInPath().path
+        // También los que apuntan a su carpeta de Homebrew, que se quedarían rotos.
+        let bases = [app.url.path, app.url.resolvingSymlinksInPath().path] + [Homebrew.cask(app)?.carpeta].compactMap { $0 }
         for d in dirs {
             for u in contenido(URL(fileURLWithPath: d)) {
                 guard let destino = try? fm.destinationOfSymbolicLink(atPath: u.path) else { continue }
                 let abs = destino.hasPrefix("/") ? destino : URL(fileURLWithPath: d).appendingPathComponent(destino).standardizedFileURL.path
                 let real = URL(fileURLWithPath: abs).resolvingSymlinksInPath().path
-                if abs.hasPrefix(app.url.path + "/") || real.hasPrefix(ruta + "/") {
+                if bases.contains(where: { abs.hasPrefix($0 + "/") || real.hasPrefix($0 + "/") }) {
                     var r = Resto(url: u, categoria: .comandos, confianza: .seguro, motivo: "Enlace de terminal a la app")
                     r.detalle = "\(Formato.ruta(u.deletingLastPathComponent())) → \(Formato.ruta(URL(fileURLWithPath: abs)))"
                     res.append(r)

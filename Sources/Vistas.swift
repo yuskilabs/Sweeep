@@ -523,7 +523,7 @@ struct GrupoRestos: Identifiable {
     let titulo: String
     let icono: String
     let restos: [Resto]
-    var total: Int64 { restos.reduce(0) { $0 + $1.tamano } }
+    var total: Int64 { restos.sinAnidados.reduce(0) { $0 + $1.tamano } }
 }
 
 struct ListaRestos: View {
@@ -783,7 +783,7 @@ struct BarraAccion: View {
 
     var body: some View {
         let borrables = restos.filter { !$0.soloInfo }
-        let sel = borrables.filter { marcados.contains($0.id) }
+        let sel = borrables.filter { marcados.contains($0.id) }.sinAnidados
         let total = sel.reduce(Int64(0)) { $0 + $1.tamano }
         let restablecer = modo == .apps && store.accion == .restablecer
         return HStack(spacing: 12) {

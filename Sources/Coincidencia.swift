@@ -109,6 +109,21 @@ enum Coincidencia {
         return comps[0...1].joined(separator: ".") + "."
     }
 
+    /// ¿Aparece el identificador entero? «com.google.chrome» está en «ABC.com.google.chrome.helper»,
+    /// pero no en «com.google.chromeremotedesktop», que es otro programa.
+    static func contieneID(_ texto: String, _ id: String) -> Bool {
+        guard let primero = id.first else { return false }
+        func esLetra(_ c: Character) -> Bool { c.isLetter || c.isNumber }
+        var desde = texto.startIndex
+        while let r = texto.range(of: id, range: desde..<texto.endIndex) {
+            let antes = r.lowerBound == texto.startIndex || !esLetra(primero) || !esLetra(texto[texto.index(before: r.lowerBound)])
+            let despues = r.upperBound == texto.endIndex || !esLetra(texto[r.upperBound])
+            if antes && despues { return true }
+            desde = texto.index(after: r.lowerBound)
+        }
+        return false
+    }
+
     /// Compara un nombre de archivo con la huella de una app.
     static func evaluar(_ nombreArchivo: String, _ h: Huella, informes: Bool) -> ResultadoCoincidencia? {
         let b = base(nombreArchivo).lowercased()
@@ -118,7 +133,7 @@ enum Coincidencia {
         for (i, id) in h.ids.enumerated() {
             let partes = id.split(separator: ".").count
             if b == id || b.hasPrefix(id + ".") || b.hasPrefix(id + "_") || b.hasSuffix("." + id)
-                || (partes >= 3 && b.contains(id)) {
+                || (partes >= 3 && contieneID(b, id)) {
                 return ResultadoCoincidencia(confianza: .seguro, motivo: i == 0 ? "Coincide el Bundle ID" : "Bundle ID de un componente de la app",
                              tipo: .id, fuerza: id.count)
             }
@@ -187,7 +202,7 @@ enum Coincidencia {
         if low.contains(where: { $0.hasPrefix(h.rutaApp + "/") || $0 == h.rutaApp }) {
             return ResultadoCoincidencia(confianza: .seguro, motivo: "Arranca un programa de la app", tipo: .arranque, fuerza: 900)
         }
-        for id in h.ids where low.contains(where: { $0 == id || $0.hasPrefix(id + ".") || $0.contains("/" + id) }) {
+        for id in h.ids where low.contains(where: { $0 == id || $0.hasPrefix(id + ".") || contieneID($0, "/" + id) }) {
             return ResultadoCoincidencia(confianza: .seguro, motivo: "Servicio de la app", tipo: .arranque, fuerza: 800 + id.count)
         }
         if low.contains(where: { $0.contains("/" + h.archivoApp + "/") }) {

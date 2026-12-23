@@ -204,7 +204,7 @@ final class Store: ObservableObject {
                 t += "  \(caja) \(nombre)\(tam) · \(r.motivo)\n"
             }
         }
-        let sel = lista.filter { !$0.soloInfo && marcados.contains($0.id) }
+        let sel = lista.filter { !$0.soloInfo && marcados.contains($0.id) }.sinAnidados
         t += "\nMarcados: \(sel.count) de \(lista.filter { !$0.soloInfo }.count) · \(Formato.tamano(sel.reduce(0) { $0 + $1.tamano }))\n"
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(t, forType: .string)
@@ -220,6 +220,11 @@ final class Store: ObservableObject {
         huerfanos.removeAll { $0.id == r.id }; marcadosHuerfanos.remove(r.id)
         limpieza.removeAll { $0.id == r.id }; marcadosLimpieza.remove(r.id)
         extensiones.removeAll { $0.id == r.id }; marcadosExtensiones.remove(r.id)
+        // Las carpetas que lo contienen tampoco se pueden mover ya.
+        for i in restos.indices { restos[i].proteger(excluidos: [r.id]) }
+        for i in huerfanos.indices { huerfanos[i].proteger(excluidos: [r.id]) }
+        for i in limpieza.indices { limpieza[i].proteger(excluidos: [r.id]) }
+        for i in extensiones.indices { extensiones[i].proteger(excluidos: [r.id]) }
         Log.write("excluido \(r.url.path)")
     }
 
@@ -563,7 +568,7 @@ final class Store: ObservableObject {
         case .limpieza: base = limpieza.filter { marcadosLimpieza.contains($0.id) }
         default: base = restosVisibles.filter { marcados.contains($0.id) }
         }
-        return base.filter { !$0.soloInfo }
+        return base.filter { !$0.soloInfo }.sinAnidados
     }
 
     func pedirConfirmacion(_ m: Modo) {
@@ -677,13 +682,16 @@ final class Store: ObservableObject {
             DispatchQueue.main.async {
                 self.borrando = false
                 if let i = self.historial.firstIndex(where: { $0.id == e.id }), r.devueltos > 0 {
-                    self.historial[i].restaurado = true
+                    // Si algo no se pudo devolver, la entrada sigue disponible para volver a intentarlo.
+                    if r.pendientes.isEmpty { self.historial[i].restaurado = true }
+                    else { self.historial[i].destinos = r.pendientes }
                     self.guardarHistorial()
                 }
                 var t = r.devueltos == 1 ? "Se ha devuelto 1 elemento a su sitio." : "Se han devuelto \(r.devueltos) elementos a su sitio."
                 if r.noEstaban > 0 { t += "\n\(r.noEstaban) ya no estaban en la Papelera." }
                 if r.ocupados > 0 { t += "\n\(r.ocupados) no se han tocado porque ya hay algo con ese nombre en su sitio." }
                 if r.fallos > 0 { t += "\n\(r.fallos) no se pudieron devolver." }
+                if !r.pendientes.isEmpty { t += "\nSiguen en la Papelera: puedes volver a intentarlo desde el Historial." }
                 t += "\n\nLos permisos de privacidad, los recibos de instalación y los iconos del Dock no se pueden devolver."
                 self.mensaje = Mensaje(titulo: "Devuelto a su sitio", texto: t)
                 self.cargarApps()

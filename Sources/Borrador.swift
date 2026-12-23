@@ -19,6 +19,14 @@ enum Borrador {
     static func borrar(_ todos: [Resto], apps: [AppInfo]) -> Resultado {
         var res = Resultado()
         var restos = todos.filter { !$0.soloInfo }
+        // Último control: nada excluido, ni una carpeta que lo contenga.
+        let excluidos = Ajustes.shared.exclusionesVigentes
+        let intocable: (Resto) -> Bool = { r in
+            guard r.esArchivo || r.deRoot else { return false }
+            return Ajustes.shared.estaExcluido(r.id) || excluidos.contains { $0.hasPrefix(r.id + "/") }
+        }
+        for r in restos where intocable(r) { res.fallos.append((r, "Está en tus Exclusiones, o contiene algo que lo está")) }
+        restos.removeAll(where: intocable)
         // Cerrar las apps sin forzar: si alguna no se cierra (p. ej. tiene cambios sin guardar), no se toca nada suyo.
         let sinCerrar = apps.filter { !cerrar($0) }
         if !sinCerrar.isEmpty {
@@ -39,9 +47,7 @@ enum Borrador {
         }
 
         var admin: [Resto] = []
-        var casks: [Resto] = []
         for r in restos {
-            if r.cask != nil { casks.append(r); continue }   // al final, cuando la app ya está en la Papelera
             if r.llavero != nil {
                 if Llavero.borrar(r) { res.movidos.append(r) }
                 else { res.fallos.append((r, "El llavero no dejó borrarla (quizá pidió permiso y se canceló)")) }
@@ -79,11 +85,6 @@ enum Borrador {
             }
         }
         if !admin.isEmpty { comoAdministrador(admin, &res) }
-
-        for r in casks {
-            if Homebrew.desinstalar(r.cask!) { res.movidos.append(r) }
-            else { res.fallos.append((r, "brew uninstall --cask no terminó bien (mira ~/Library/Logs/Sweeep.log)")) }
-        }
 
         // Que macOS olvide las preferencias que tenía en memoria (si no, la app podría volver a escribirlas).
         if res.movidos.contains(where: { $0.categoria == .preferencias }) {
@@ -136,7 +137,7 @@ enum Borrador {
           name=$(basename "$src")
           if [[ "$name" == *.* && "$name" != .* ]]; then stem="${name%.*}"; ext=".${name##*.}"; else stem="$name"; ext=""; fi
           dest="$TRASH/$name"
-          while [ -e "$dest" ]; do dest="$TRASH/$stem $i$ext"; i=$((i+1)); done
+          while [ -e "$dest" ] || [ -L "$dest" ]; do dest="$TRASH/$stem $i$ext"; i=$((i+1)); done
           if err=$(/bin/mv "$src" "$dest" 2>&1); then printf 'OK\\t%s\\t%s\\n' "$src" "$dest"; else printf 'FALLO\\t%s\\t%s\\n' "$src" "$err"; fi
         }
 
@@ -196,6 +197,7 @@ enum Borrador {
         var noEstaban = 0
         var ocupados = 0
         var fallos = 0
+        var pendientes: [String: String] = [:]   // lo que sigue en la Papelera y se puede volver a intentar
     }
 
     static func restaurar(_ destinos: [String: String]) -> ResultadoRestaurar {
@@ -203,7 +205,7 @@ enum Borrador {
         var admin: [(String, String)] = []
         for (original, papelera) in destinos.sorted(by: { $0.key.count < $1.key.count }) {
             guard (try? fm.attributesOfItem(atPath: papelera)) != nil else { r.noEstaban += 1; continue }
-            if (try? fm.attributesOfItem(atPath: original)) != nil { r.ocupados += 1; continue }
+            if (try? fm.attributesOfItem(atPath: original)) != nil { r.ocupados += 1; r.pendientes[original] = papelera; continue }
             let padre = URL(fileURLWithPath: original).deletingLastPathComponent()
             do {
                 try fm.createDirectory(at: padre, withIntermediateDirectories: true)
@@ -216,14 +218,16 @@ enum Borrador {
         }
         if !admin.isEmpty {
             var s = ""
-            for (de, a) in admin {
-                s += "/bin/mkdir -p \(q(URL(fileURLWithPath: a).deletingLastPathComponent().path)) && /bin/mv \(q(de)) \(q(a)) && echo OK || echo FALLO\n"
+            for (i, (de, a)) in admin.enumerated() {
+                s += "/bin/mkdir -p \(q(URL(fileURLWithPath: a).deletingLastPathComponent().path)) && /bin/mv \(q(de)) \(q(a)) && echo OK \(i) || echo FALLO \(i)\n"
             }
             let (salida, _) = Admin.ejecutar(s, motivo: "Sweeep necesita tu contraseña para devolver archivos del sistema a su sitio.")
             let lineas = (salida ?? "").split(whereSeparator: { $0 == "\n" || $0 == "\r" })
-            let oks = lineas.filter { $0 == "OK" }.count
-            r.devueltos += oks
-            r.fallos += admin.count - oks
+            let hechos = Set(lineas.map(String.init))
+            for (i, (de, a)) in admin.enumerated() {
+                if hechos.contains("OK \(i)") { r.devueltos += 1 }
+                else { r.fallos += 1; r.pendientes[a] = de }
+            }
         }
         return r
     }

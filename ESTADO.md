@@ -1,6 +1,6 @@
 # Sweeep: estado del proyecto
 
-Última actualización: 23/12/2026 · versión: **2.5.1**
+Última actualización: 23/12/2026 · versión: **2.5.2**
 
 ## Qué es
 
@@ -61,7 +61,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 - Agentes de arranque detenidos con `launchctl bootout`. Reinicio de `cfprefsd` tras borrar preferencias. Quitar del Dock.
 - Huérfanos: archivos, permisos de privacidad e ítems de inicio.
 - Limpieza (pestaña propia, `Sources/Limpieza.swift`): cachés de `~/Library/Caches` y de los contenedores, registros de `~/Library/Logs` e informes de fallos, e instaladores (.dmg/.pkg, y comprimidos con nombre de una app instalada) en Descargas. Solo cachés/registros de apps instaladas (por Bundle ID o nombre) o de su fabricante (carpeta compartida, p. ej. «Google»: sale como Compartido y sin marcar); nada de Apple, de librerías (Sentry, Crashlytics, CCTClearcutLogger…) ni de apps desinstaladas (eso es Huérfanos). Tres bloques (Instaladores, Cachés, Registros e Informes de fallos) con icono y nombre de la app. Lo de apps abiertas y los instaladores sin app («Revisar») salen sin marcar. Mínimo 512 KB por elemento.
-- Homebrew: si la app es un cask instalado (Caskroom), resto «Desinstalar también de Homebrew» que ejecuta `brew uninstall --cask --force` como usuario al final del borrado.
+- Homebrew: si la app es un cask instalado (Caskroom), resto «Quitar también de Homebrew»: su carpeta del Caskroom va a la Papelera como lo demás (desde la 2.5.2; antes se ejecutaba `brew uninstall`).
 - Permisos delicados (Accesibilidad, Grabación de pantalla, Acceso total, etc.) se muestran aparte, solo informativos, con botón a su panel de Ajustes.
 - Historial con «Devolver a su sitio». Exclusiones. Lista ordenable por nombre, tamaño o último uso.
 - Apps solo para Intel (2.2): `Apps.arquitectura` lee la cabecera Mach-O del ejecutable principal (universal o de un solo procesador); solo x86_64 = «Intel». Etiqueta naranja en la lista, aviso en la cabecera (Rosetta deja de funcionar en general a partir de macOS 28; macOS 27 es el último con Rosetta completo) y enlace en la pantalla inicial. Filtro de la lista (botón de embudo junto al orden): Todas / Solo Intel / Sin usar en 3 meses (sin fecha de uso cuenta como sin usar), con número de apps y tamaño total al pie.
@@ -81,6 +81,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 
 ## Historial
 
+- 2.5.2: correcciones tras revisar el código. (1) Homebrew: ya no se ejecuta `brew uninstall --cask --force` (borraba sin pasar por la Papelera, incluso la app si no se había podido mover); la carpeta del Caskroom va a la Papelera. (2) Exclusiones: una carpeta que contiene algo excluido sale como aviso y no se mueve (`Resto.proteger`), con un último control en `Borrador`. (3) Un Bundle ID solo coincide entero (`Coincidencia.contieneID`): `com.google.chromeremotedesktop` ya no es «Seguro» de Chrome. (4) Lo propio de una app dentro de una carpeta de fabricante compartida (`Google/Chrome`) se enseña aparte; antes `terminar` lo descartaba. `sinAnidados` evita contarlo o moverlo dos veces. (5) Historial: si algo no se pudo devolver, la entrada sigue disponible con lo pendiente.
 - 2.5.1: firma con el certificado nuevo «Yuskilabs» (hay que volver a dar los permisos una vez).
 - 2.5: Arranque distingue los plist sin programa («No arranca nada», interruptor apagado y bloqueado), que salían como «Desactivado en Ajustes» (los keystone antiguos de Google). Pestaña Extensiones, ficha de seguridad, carpetas de apps y plazo de «sin usar». Pestañas en dos filas. Arranque ya no se queda cargando si se abre antes de leer las apps.
 - 2.4.1: Arranque ya no atribuye a una app lo que solo es del mismo fabricante (el actualizador de Google salía como «Gemini»): sale con el nombre de su .app/.bundle, su icono y «Compartido · de Chrome, Gemini». El interruptor lee también lo desactivado en Ajustes › Ítems de inicio › Actividad en segundo plano (no queda en `print-disabled`): activo = sin desactivar con launchctl **y** cargado (`launchctl list` para agentes, `launchctl print system/etiqueta` para servicios). Si al activar macOS no lo carga, se avisa y se abre ese panel.
@@ -107,6 +108,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 
 ## Pendiente de comprobar en el Mac
 
+- 2.5.2: Chrome con otra app de Google instalada («Google» Compartido y sin marcar, «Chrome» de dentro aparte), una exclusión dentro de una carpeta de restos y, si hay casks, que `brew list --cask` deje de enseñar la app.
 - 2.5: ficha (App Store, notarizada y app propia; permisos permitidos y denegados), Extensiones (nombres de Chrome y Safari), carpeta añadida y disco desconectado, plazo y pestañas en dos filas.
 - 2.4.1: que lo apagado en Ajustes salga como «Desactivado en Ajustes» y los servicios (daemons) salgan con su estado real (depende de que `launchctl print system/…` funcione sin contraseña).
 - 2.4: Arranque (que desactivar/activar agentes y servicios funcione y se mantenga tras reiniciar; quitar y volver a añadir ítems de inicio; Papelera y devolver desde el Historial), perfiles (salida de `profiles` como usuario), «Con datos», atajos y que las cinco pestañas quepan en la barra lateral.

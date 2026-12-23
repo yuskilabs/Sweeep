@@ -113,7 +113,6 @@ struct Resto: Identifiable, Hashable {
     var ajustesURL: String?      // panel de Ajustes relacionado
     var itemInicio: String?      // nombre de un ítem de inicio («Abrir al iniciar sesión»)
     var deRoot = false           // en /private/var/root: solo se ve y se borra con contraseña
-    var cask: String?            // app instalada con Homebrew: se ejecuta brew uninstall --cask con este token
     var icono: String?           // ruta de una app cuyo icono se muestra en la fila (Limpieza)
     var etiqueta: String?        // texto de la insignia en lugar del nivel de confianza
     var abierta = false          // Limpieza: la app está abierta (se limpia igual, sin cerrarla)
@@ -122,7 +121,34 @@ struct Resto: Identifiable, Hashable {
     var llavero: [String]?       // [servicio, cuenta] de una contraseña genérica del llavero
 
     var marcadoPorDefecto: Bool { !compartido && aviso == nil && !soloInfo && !sinMarcar }
-    var esArchivo: Bool { recibo == nil && tcc.isEmpty && !soloInfo && itemInicio == nil && cask == nil && llavero == nil }
+    var esArchivo: Bool { recibo == nil && tcc.isEmpty && !soloInfo && itemInicio == nil && llavero == nil }
+
+    /// Las carpetas de `rutas` que contienen a esta, sin contarse a sí misma.
+    func dentroDe(_ rutas: Set<String>) -> Bool {
+        var p = id
+        while let i = p.lastIndex(of: "/"), i > p.startIndex {
+            p = String(p[..<i])
+            if rutas.contains(p) { return true }
+        }
+        return false
+    }
+
+    /// Si dentro hay algo que el usuario ha excluido, no se puede mover: se enseña solo como aviso.
+    mutating func proteger(excluidos: [String]) {
+        guard esArchivo || deRoot, let e = excluidos.first(where: { $0.hasPrefix(id + "/") }) else { return }
+        soloInfo = true
+        enFinder = !deRoot
+        ajustesURL = nil
+        aviso = "No se toca: dentro está «\((e as NSString).lastPathComponent)», que tienes en Exclusiones"
+    }
+}
+
+extension Array where Element == Resto {
+    /// Quita lo que ya va dentro de otra carpeta de la lista, para no contarlo ni moverlo dos veces.
+    var sinAnidados: [Resto] {
+        let rutas = Set(filter { $0.esArchivo || $0.deRoot }.map(\.id))
+        return filter { !$0.dentroDe(rutas) }
+    }
 }
 
 // MARK: - Una app instalada

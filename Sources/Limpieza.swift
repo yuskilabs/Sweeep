@@ -157,6 +157,8 @@ enum Limpieza {
         }
         res += CopiasIOS.restos()
         res += instaladores(instaladas)
+        let excluidos = Ajustes.shared.exclusionesVigentes
+        for i in res.indices { res[i].proteger(excluidos: excluidos) }
         return res
     }
 

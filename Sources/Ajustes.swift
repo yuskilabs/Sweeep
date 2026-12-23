@@ -59,6 +59,11 @@ final class Ajustes: ObservableObject {
         exclusiones.contains { ruta == $0 || ruta.hasPrefix($0.hasSuffix("/") ? $0 : $0 + "/") }
     }
 
+    /// Exclusiones que siguen existiendo (las de root no se pueden comprobar sin contraseña).
+    var exclusionesVigentes: [String] {
+        exclusiones.filter { $0.hasPrefix("/private/var/root/") || (try? FileManager.default.attributesOfItem(atPath: $0)) != nil }
+    }
+
     func anadirExclusiones() {
         let p = NSOpenPanel()
         p.canChooseFiles = true
