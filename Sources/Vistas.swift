@@ -83,7 +83,7 @@ struct ContentView: View {
         } message: {
             Text(store.mensaje?.texto ?? "")
         }
-        .frame(minWidth: 900, minHeight: 560)
+        .frame(minWidth: 960, minHeight: 560)
     }
 }
 
