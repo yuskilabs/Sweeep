@@ -13,7 +13,7 @@ Desinstalador para macOS de Alejandro (antes **SinRastro**; renombrado en la 2.0
 
 ## Flujo de trabajo (cómo se compila y se entrega)
 
-1. Se sube el cambio a `main`. GitHub Actions (`.github/workflows/compilar.yml`, `macos-latest`) compila con `build.sh` (app + extensión Finder Sync), firma con el certificado estable y publica `Sweeep_vX.Y.Z.zip` en la rama **`app`**.
+1. Se sube el cambio a `main`. GitHub Actions (`.github/workflows/compilar.yml`, en `macos-26-intel` porque los Mac arm64 de GitHub se quedaban sin máquina; el resultado sigue siendo arm64) compila con `build.sh` (app + extensión Finder Sync), firma con el certificado estable y publica `Sweeep_vX.Y.Z.zip` en la rama **`app`**.
 2. El registro de compilación se publica en la rama **`registro`** (`build.log` y `ESTADO.txt` con éxito o fallo). Es la única forma de ver errores: desde la sesión de Claude no se pueden descargar los artefactos de Actions ni hay `gh` autenticado. El estado del run se consulta con la API pública: `curl -s https://api.github.com/repos/yuskilabs/SinRastro/actions/runs?per_page=1`.
 3. Entrega: `git clone --depth 1 -b app https://github.com/yuskilabs/SinRastro` y **mandar el zip por el chat**, con la versión en el nombre. No se usa la carpeta de Descargas ni los `.command`.
 4. El usuario descomprime y sustituye la app en Aplicaciones. Si Gatekeeper lo pide, «Abrir igualmente». El Acceso total al disco se conserva entre versiones gracias a la firma estable.

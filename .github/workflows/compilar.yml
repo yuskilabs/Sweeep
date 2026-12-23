@@ -10,7 +10,8 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-latest
+    # Mac Intel: tiene menos cola que los arm64. build.sh compila igualmente para Apple Silicon.
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
 

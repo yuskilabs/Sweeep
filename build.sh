@@ -1,12 +1,7 @@
 #!/bin/bash
-# Compila Sweeep.app (con la extensión del Finder). Requiere las Command Line Tools de Xcode.
+# Compila Sweeep.app para Apple Silicon, también desde un Mac Intel (con la extensión del Finder). Requiere las Command Line Tools de Xcode.
 set -euo pipefail
 cd "$(dirname "$0")"
-
-if [ "$(uname -m)" != "arm64" ]; then
-  echo "Esta versión es para Macs con Apple Silicon (M1/M2/M3/M4)."
-  exit 1
-fi
 
 APP="build/Sweeep.app"
 APPEX="$APP/Contents/PlugIns/SweeepFinder.appex"
