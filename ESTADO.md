@@ -1,6 +1,6 @@
 # Sweeep: estado del proyecto
 
-Última actualización: 23/12/2026 · versión: **2.6**
+Última actualización: 23/12/2026 · versión: **2.7**
 
 ## Qué es
 
@@ -55,7 +55,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 - Nombre: «Sweep» está muy usado por otros limpiadores de Mac; «Sweeep» (tres e) estaba prácticamente libre.
 - Menú del Finder: una sola entrada «Sweeep» con el logo y submenú Desinstalar / Restablecer (extensión Finder Sync; se activa o desactiva en Ajustes con `pluginkit`). El icono del menú es el de la app (con recuadro) a 18 pt, en versión clara u oscura según el modo, con una marca simplificada para tamaños pequeños (`Resources/MenuClaro.png` / `MenuOscuro.png`).
 
-## Funciones actuales (2.6)
+## Funciones actuales (2.7)
 
 - Actualización de Sweeep (2.6): mira `raw.githubusercontent.com/yuskilabs/Sweeep/app/VERSION.txt` al abrir (como mucho una vez al día si se queda abierta; ajuste `buscarActualizaciones`). Aviso al pie de la barra lateral, sección en Ajustes y entrada en el menú Sweeep. Nada se instala sin pulsar. La nueva debe cumplir el requisito de firma de la instalada (identificador + certificado). La anterior va a la Papelera; si algo falla se devuelve. La descarga no lleva cuarentena, así que no sale «Abrir igualmente». GitHub guarda en caché esos archivos unos 5 minutos.
 - Desinstalar y Restablecer (borra datos y ajustes; deja la app), para una o varias apps.
@@ -74,15 +74,18 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 - Ficha de seguridad (2.5, `Sources/Seguridad.swift`): solo con una app elegida; se calcula aparte del análisis. `spctl -a -vv` (App Store, notarizada, sin verificar, firma dañada), firmante, sandbox y permisos de las dos TCC.db con su respuesta (`auth_value` 2 o 3 = permitido). La ubicación no está en TCC. Sustituye a las filas «Tiene permiso de…», que siguen con varias apps y ya no cuentan los denegados.
 - Carpetas de apps (2.5): `Ajustes.carpetasApps`. Se recuerdan los Bundle ID (con Team ID) de cada carpeta añadida (`appsDeCarpetas`) para que un disco desconectado no convierta sus datos en huérfanos.
 - Plazo de «sin usar» (2.5): `Ajustes.mesesSinUso` (1, 3, 6 o 12).
-- Las pestañas van en dos filas de tres (`SelectorModo`), porque seis no caben en una.
+- Las pestañas van en filas de tres (`SelectorModo`).
 - Perfiles de configuración (2.4): `profiles show -type configuration -output stdout-xml` como usuario y, si está activada la Librería de root, también como administrador (perfiles de todo el Mac). Sección informativa en Arranque con botón a Ajustes y resto informativo en el análisis de la app si el identificador coincide (en `Sistema.restos`).
 - Tamaño con datos (2.4): tercera pasada al cargar apps (`Apps.tamanoDatos`): carpetas con su Bundle ID en Containers, Application Scripts, Application Support, Caches, HTTPStorages, WebKit, Saved Application State, Preferences y Logs; las de su nombre si ninguna otra app se llama igual; y sus Group Containers no compartidos. Orden «Con datos» y en la cabecera «X + Y de datos». Es una estimación; el análisis completo encuentra más.
 - Atajos (2.4, menú Acciones): ⌘F buscador de apps (`@FocusState` en `CampoBusqueda`), ⌘R volver a buscar en la pestaña actual, ⌘⌫ confirmar borrado de lo marcado (si hay un campo de texto activo, borra el texto como siempre).
 - Copiar lista (2.3): botón en la barra inferior; texto con ☑/☐, ruta, tamaño y motivo, agrupado por categoría o dueño.
+- Iconos (2.7, `Sources/Iconos.swift`): `IconoArchivo(ruta)` los pide por detrás y los dibuja en un mapa de bits. No usar `NSWorkspace.icon` al dibujar: en frío puede tardar segundos y para la ventana.
+- Pestaña Espacio (2.7, `Sources/Espacio.swift` + `VistaEspacio.swift`): `AnalisisEspacio.recorrer` con `fts` (enlaces duros una sola vez, sin seguir enlaces ni salir del disco, sin descargar archivos de la nube, paquetes como un solo elemento). `intocable(ruta)` decide qué no se puede mover. Los nodos de menos de 1 MB se agrupan. Fecha de uso de los grandes por Spotlight.
 - Registro en `~/Library/Logs/Sweeep.log`.
 
 ## Historial
 
+- 2.7: pestaña **Espacio**: carpetas ordenadas por tamaño con barras y archivos grandes (≥ 50 MB), con filtro por antigüedad. Nada marcado; todo a la Papelera. Carpetas del sistema, contenedores, fototecas, llaveros y configuración, con candado. Los iconos se cargan por detrás: la ventana se quedaba parada mientras macOS los preparaba. Calcular tamaños va en su propia cola y ya no hace esperar a búsquedas ni borrados. La barra inferior tiene versión corta y no se parte en ventanas estrechas.
 - 2.6: Sweeep se actualiza desde GitHub con un clic. Extensiones: nombre real de los perfiles de Chrome y similares (`Local State`), «Puede ser de…» por el nombre (`parecida`) y sin «0 KB» en las de navegador.
 - 2.5.2: correcciones tras revisar el código. (1) Homebrew: ya no se ejecuta `brew uninstall --cask --force` (borraba sin pasar por la Papelera, incluso la app si no se había podido mover); la carpeta del Caskroom va a la Papelera. (2) Exclusiones: una carpeta que contiene algo excluido sale como aviso y no se mueve (`Resto.proteger`), con un último control en `Borrador`. (3) Un Bundle ID solo coincide entero (`Coincidencia.contieneID`): `com.google.chromeremotedesktop` ya no es «Seguro» de Chrome. (4) Lo propio de una app dentro de una carpeta de fabricante compartida (`Google/Chrome`) se enseña aparte; antes `terminar` lo descartaba. `sinAnidados` evita contarlo o moverlo dos veces. (5) Historial: si algo no se pudo devolver, la entrada sigue disponible con lo pendiente.
 - 2.5.1: firma con el certificado nuevo «Yuskilabs» (hay que volver a dar los permisos una vez).
@@ -111,6 +114,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 
 ## Pendiente de comprobar en el Mac
 
+- 2.7: Espacio en el Mac del usuario: tiempo de «Tu carpeta» y «Todo el Mac», y que nada delicado se pueda marcar.
 - 2.6: la primera actualización real desde la app (probado en un Mac de GitHub con una app de prueba, sin interfaz) y que los permisos se conserven.
 - 2.5.2: Chrome con otra app de Google instalada («Google» Compartido y sin marcar, «Chrome» de dentro aparte), una exclusión dentro de una carpeta de restos y, si hay casks, que `brew list --cask` deje de enseñar la app.
 - 2.5: ficha (App Store, notarizada y app propia; permisos permitidos y denegados), Extensiones (nombres de Chrome y Safari), carpeta añadida y disco desconectado, plazo y pestañas en dos filas.

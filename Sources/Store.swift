@@ -12,7 +12,7 @@ final class Store: ObservableObject {
     static let shared = Store()
 
     enum Modo: String, CaseIterable, Identifiable {
-        case apps = "Apps", huerfanos = "Huérfanos", limpieza = "Limpieza", arranque = "Arranque", extensiones = "Extensiones", historial = "Historial"
+        case apps = "Apps", huerfanos = "Huérfanos", limpieza = "Limpieza", espacio = "Espacio", arranque = "Arranque", extensiones = "Extensiones", historial = "Historial"
         var id: String { rawValue }
     }
 
@@ -87,8 +87,9 @@ final class Store: ObservableObject {
 
     private var modoConfirmacion: Modo = .apps
     private var generacion = 0
-    private var iconos: [String: NSImage] = [:]
     private let cola = DispatchQueue(label: "sweeep.trabajo", qos: .userInitiated)
+    /// Aparte, para que calcular tamaños (que puede tardar) no haga esperar a las búsquedas ni al borrado.
+    private let colaTamanos = DispatchQueue(label: "sweeep.tamanos", qos: .utility)
 
     init() {
         Migracion.desdeSinRastro()
@@ -191,6 +192,7 @@ final class Store: ObservableObject {
         case .historial: titulo = "Historial"
         case .arranque: titulo = "Arranque"
         case .extensiones: titulo = "Extensiones"
+        case .espacio: titulo = "Espacio"
         }
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         var t = "Sweeep \(version) · \(titulo) · \(Formato.fecha.string(from: Date()))\n"
@@ -228,13 +230,6 @@ final class Store: ObservableObject {
         Log.write("excluido \(r.url.path)")
     }
 
-    func icono(_ u: URL) -> NSImage {
-        if let i = iconos[u.path] { return i }
-        let i = NSWorkspace.shared.icon(forFile: u.path)
-        iconos[u.path] = i
-        return i
-    }
-
     func cargarApps() {
         cargandoApps = true
         cola.async {
@@ -253,25 +248,27 @@ final class Store: ObservableObject {
                 self.cargandoApps = false
                 self.completandoApps = true
             }
-            // Segunda pasada: firma, componentes, tamaño y último uso de todas.
-            let completas = rapida.map(Apps.completar)
-            DispatchQueue.main.async {
-                var porID: [String: AppInfo] = [:]
-                completas.forEach { porID[$0.id] = $0 }
-                self.apps = self.apps.map { porID[$0.id] ?? $0 }
-                self.completandoApps = false
-                self.calculandoDatos = true
-            }
-            // Tercera pasada: lo que ocupan sus datos en la Librería.
-            var datos: [String: Int64] = [:]
-            for a in completas { datos[a.id] = Apps.tamanoDatos(a, todas: completas) }
-            DispatchQueue.main.async {
-                self.apps = self.apps.map { a in
-                    var b = a
-                    if let d = datos[a.id] { b.tamanoDatos = d }
-                    return b
+            self.colaTamanos.async {
+                // Segunda pasada: firma, componentes, tamaño y último uso de todas.
+                let completas = rapida.map(Apps.completar)
+                DispatchQueue.main.async {
+                    var porID: [String: AppInfo] = [:]
+                    completas.forEach { porID[$0.id] = $0 }
+                    self.apps = self.apps.map { porID[$0.id] ?? $0 }
+                    self.completandoApps = false
+                    self.calculandoDatos = true
                 }
-                self.calculandoDatos = false
+                // Tercera pasada: lo que ocupan sus datos en la Librería.
+                var datos: [String: Int64] = [:]
+                for a in completas { datos[a.id] = Apps.tamanoDatos(a, todas: completas) }
+                DispatchQueue.main.async {
+                    self.apps = self.apps.map { a in
+                        var b = a
+                        if let d = datos[a.id] { b.tamanoDatos = d }
+                        return b
+                    }
+                    self.calculandoDatos = false
+                }
             }
         }
     }
@@ -396,7 +393,7 @@ final class Store: ObservableObject {
         marcadosHuerfanos = []
         let instaladas = apps
         cola.async {
-            let completas = instaladas.map(Apps.completar)
+            let completas = instaladas.map { Apps.completar($0, conTamano: false) }
             let r = Huerfanos.buscar(instaladas: completas)
             Log.write("huérfanos: \(r.count) restos")
             DispatchQueue.main.async {
@@ -416,7 +413,7 @@ final class Store: ObservableObject {
         marcadosLimpieza = []
         let instaladas = apps
         cola.async {
-            let completas = instaladas.map(Apps.completar)
+            let completas = instaladas.map { Apps.completar($0, conTamano: false) }
             let r = Limpieza.buscar(instaladas: completas)
             Log.write("limpieza: \(r.count) elementos")
             DispatchQueue.main.async {
@@ -448,6 +445,7 @@ final class Store: ObservableObject {
         case .limpieza: if !buscandoLimpieza { buscarLimpieza() }
         case .arranque: if !buscandoArranque { buscarArranque() }
         case .extensiones: if !buscandoExtensiones { buscarExtensiones() }
+        case .espacio: if !EspacioStore.shared.analizando { EspacioStore.shared.analizar() }
         case .historial: break
         }
     }
@@ -460,7 +458,7 @@ final class Store: ObservableObject {
         }
         guard !borrando, !confirmando else { return }
         switch modo {
-        case .apps, .huerfanos, .limpieza, .extensiones:
+        case .apps, .huerfanos, .limpieza, .extensiones, .espacio:
             if modo == .apps && (analizando || seleccionadas.isEmpty) { return }
             if !seleccionados(modo).isEmpty { pedirConfirmacion(modo) }
         default: break
@@ -474,7 +472,7 @@ final class Store: ObservableObject {
         marcadosExtensiones = []
         let instaladas = apps
         cola.async {
-            let r = Extensiones.buscar(instaladas: instaladas.map(Apps.completar))
+            let r = Extensiones.buscar(instaladas: instaladas.map { Apps.completar($0, conTamano: false) })
             Log.write("extensiones: \(r.count) elementos")
             DispatchQueue.main.async {
                 self.extensiones = r
@@ -490,7 +488,7 @@ final class Store: ObservableObject {
         buscandoArranque = true
         let instaladas = apps
         cola.async {
-            let completas = instaladas.map(Apps.completar)
+            let completas = instaladas.map { Apps.completar($0, conTamano: false) }
             let r = Arranque.listar(apps: completas)
             let p = Perfiles.listar(recargar: true)
             Log.write("arranque: \(r.count) elementos, \(p.count) perfiles")
@@ -564,6 +562,7 @@ final class Store: ObservableObject {
         let base: [Resto]
         switch m {
         case .huerfanos: base = huerfanos.filter { marcadosHuerfanos.contains($0.id) }
+        case .espacio: base = EspacioStore.shared.restos
         case .extensiones: base = extensiones.filter { marcadosExtensiones.contains($0.id) }
         case .limpieza: base = limpieza.filter { marcadosLimpieza.contains($0.id) }
         default: base = restosVisibles.filter { marcados.contains($0.id) }
@@ -590,7 +589,8 @@ final class Store: ObservableObject {
     var textoConfirmacion: String {
         let sel = seleccionados(modoConfirmacion)
         let total = sel.reduce(Int64(0)) { $0 + $1.tamano }
-        var t = "Se moverán a la Papelera \(sel.count) elementos (\(Formato.tamano(total))). Podrás recuperarlos desde la Papelera o desde el Historial."
+        var t = sel.count == 1 ? "Se moverá a la Papelera 1 elemento (\(Formato.tamano(total))). Podrás recuperarlo desde la Papelera o desde el Historial."
+            : "Se moverán a la Papelera \(sel.count) elementos (\(Formato.tamano(total))). Podrás recuperarlos desde la Papelera o desde el Historial."
         if restableciendo {
             t = "Se moverán a la Papelera \(sel.count) elementos con sus datos y ajustes (\(Formato.tamano(total))). Las apps se quedan instaladas y se abrirán como recién instaladas."
         }
@@ -617,7 +617,7 @@ final class Store: ObservableObject {
         let appsAfectadas = m == .apps ? appsSeleccionadas : []
         let cerrar = (restablecer || sel.contains(where: { $0.categoria == .app })) ? appsAfectadas : []
         let base = appsAfectadas.count == 1 ? appsAfectadas[0].nombreVisible : "\(appsAfectadas.count) apps"
-        let nombre = m == .apps ? (restablecer ? "\(base) (restablecida)" : base) : (m == .limpieza ? "Limpieza de cachés e instaladores" : m == .extensiones ? "Extensiones" : "Restos huérfanos")
+        let nombre = m == .apps ? (restablecer ? "\(base) (restablecida)" : base) : (m == .limpieza ? "Limpieza de cachés e instaladores" : m == .extensiones ? "Extensiones" : m == .espacio ? "Espacio" : "Restos huérfanos")
         borrando = true
         cola.async {
             let r = Borrador.borrar(sel, apps: cerrar)
@@ -657,6 +657,8 @@ final class Store: ObservableObject {
         } else if m == .extensiones {
             extensiones.removeAll { movidos.contains($0.id) }
             marcadosExtensiones.subtract(movidos)
+        } else if m == .espacio {
+            EspacioStore.shared.quitar(movidos)
         } else if m == .arranque {
             // La lista la actualiza borrarArranque.
         } else {

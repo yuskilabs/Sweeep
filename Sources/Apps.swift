@@ -151,7 +151,8 @@ enum Apps {
     }
 
     /// Añade firma (Team ID y grupos) y los identificadores de sus componentes internos.
-    static func completar(_ a: AppInfo) -> AppInfo {
+    /// Sin el tamaño es mucho más rápida: las búsquedas solo necesitan los identificadores.
+    static func completar(_ a: AppInfo, conTamano: Bool) -> AppInfo {
         if a.completa { return a }
         var r = a
         let f = firma(a.url)
@@ -160,11 +161,13 @@ enum Apps {
         let i = internos(a.url, bid: a.bundleID)
         r.idsInternos = i.ids
         r.etiquetasArranque = i.etiquetas
-        if r.tamano == nil { r.tamano = Buscador.tamano(a.url) }
+        if conTamano && r.tamano == nil { r.tamano = Buscador.tamano(a.url) }
         r.ultimoUso = Uso.ultimo(a.url)
         r.completa = true
         return r
     }
+
+    static func completar(_ a: AppInfo) -> AppInfo { completar(a, conTamano: true) }
 
     /// Lo que ocupan sus datos en la Librería: carpetas con su Bundle ID o su nombre (no los grupos compartidos
     /// con otras apps). Es una estimación rápida para ordenar la lista; el análisis completo encuentra más.

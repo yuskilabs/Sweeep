@@ -55,6 +55,7 @@ struct ContentView: View {
                 case .huerfanos: VistaHuerfanos()
                 case .limpieza: VistaLimpieza()
                 case .arranque: VistaArranque()
+                case .espacio: VistaEspacio()
                 case .extensiones: VistaExtensiones()
                 case .historial: VistaHistorial()
                 }
@@ -80,7 +81,7 @@ struct ContentView: View {
         } message: {
             Text(store.mensaje?.texto ?? "")
         }
-        .frame(minWidth: 900, minHeight: 560)
+        .frame(minWidth: 960, minHeight: 560)
     }
 }
 
@@ -158,6 +159,9 @@ struct BarraLateral: View {
             } else if store.modo == .limpieza {
                 TextoLateral(icono: "sparkles",
                              texto: "Cachés y registros de todas tus apps, e instaladores que ya no necesitas en Descargas. No toca ajustes ni datos.")
+            } else if store.modo == .espacio {
+                TextoLateral(icono: "chart.bar.xaxis",
+                             texto: "Las cachés vuelven a crecer. Lo que de verdad libera espacio son las carpetas y los archivos grandes que ya no usas.")
             } else if store.modo == .extensiones {
                 TextoLateral(icono: "puzzlepiece.extension",
                              texto: "Complementos que las apps añaden a macOS y extensiones de tus navegadores. Las de navegador solo se enseñan.")
@@ -210,7 +214,7 @@ struct AvisoActualizacion: View {
     }
 }
 
-/// Las pestañas, en dos filas de tres: seis no caben en una sola.
+/// Las pestañas, en filas de tres.
 struct SelectorModo: View {
     @EnvironmentObject var store: Store
 
@@ -262,8 +266,7 @@ struct FilaApp: View {
 
     var body: some View {
         HStack(spacing: 9) {
-            Image(nsImage: store.icono(app.url))
-                .resizable()
+            IconoArchivo(app.url.path)
                 .frame(width: 26, height: 26)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
@@ -396,8 +399,7 @@ struct Cabecera: View {
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 14) {
                 if let app = store.appActual {
-                    Image(nsImage: store.icono(app.url))
-                        .resizable()
+                    IconoArchivo(app.url.path)
                         .frame(width: 56, height: 56)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(app.nombreVisible).font(.title2.bold())
@@ -408,7 +410,7 @@ struct Cabecera: View {
                 } else {
                     HStack(spacing: -14) {
                         ForEach(store.appsSeleccionadas.prefix(6)) { a in
-                            Image(nsImage: store.icono(a.url)).resizable().frame(width: 46, height: 46)
+                            IconoArchivo(a.url.path).frame(width: 46, height: 46)
                         }
                     }
                     VStack(alignment: .leading, spacing: 3) {
@@ -687,12 +689,10 @@ struct FilaResto: View {
                     .toggleStyle(.checkbox)
             }
             if let i = resto.icono {
-                Image(nsImage: NSWorkspace.shared.icon(forFile: i))
-                    .resizable()
+                IconoArchivo(i)
                     .frame(width: 22, height: 22)
             } else if resto.esArchivo {
-                Image(nsImage: NSWorkspace.shared.icon(forFile: resto.url.path))
-                    .resizable()
+                IconoArchivo(resto.url.path)
                     .frame(width: 18, height: 18)
             } else {
                 Image(systemName: resto.categoria.icono)
@@ -792,6 +792,8 @@ struct BotonMarcar: View {
                     .foregroundColor(.turquesa)
                 Text(titulo)
                     .font(.system(size: 13, weight: .medium))
+                    .lineLimit(1)
+                    .fixedSize()
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -815,37 +817,48 @@ struct BarraAccion: View {
     @Binding var marcados: Set<String>
     let modo: Store.Modo
 
+    /// Si no cabe entera, pasa a la versión corta: nunca se parte el texto.
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            barra(corta: false)
+            barra(corta: true)
+        }
+    }
+
+    func barra(corta: Bool) -> some View {
         let borrables = restos.filter { !$0.soloInfo }
         let sel = borrables.filter { marcados.contains($0.id) }.sinAnidados
         let total = sel.reduce(Int64(0)) { $0 + $1.tamano }
         let restablecer = modo == .apps && store.accion == .restablecer
-        return HStack(spacing: 12) {
-            BotonMarcar(titulo: "Marcar todo", icono: "checkmark.square.fill") {
+        let cifra = Font.system(size: corta ? 22 : 28, weight: .bold, design: .rounded)
+        return HStack(spacing: corta ? 8 : 12) {
+            BotonMarcar(titulo: corta ? "Todo" : "Marcar todo", icono: "checkmark.square.fill") {
                 marcados.formUnion(borrables.map(\.id))
             }
+            .help("Marcar todo")
             .disabled(borrables.isEmpty)
-            BotonMarcar(titulo: "Desmarcar todo", icono: "square") {
+            BotonMarcar(titulo: corta ? "Nada" : "Desmarcar todo", icono: "square") {
                 marcados.subtract(borrables.map(\.id))
             }
+            .help("Desmarcar todo")
             .disabled(sel.isEmpty)
             Button { store.copiarLista(restos, marcados: marcados, modo: modo) } label: {
-                Label(store.listaCopiada ? "Copiada" : "Copiar lista",
-                      systemImage: store.listaCopiada ? "checkmark" : "doc.on.doc")
+                let icono = store.listaCopiada ? "checkmark" : "doc.on.doc"
+                if corta { Image(systemName: icono) } else { Label(store.listaCopiada ? "Copiada" : "Copiar lista", systemImage: icono) }
             }
             .buttonStyle(.borderless)
             .help("Copia la lista de restos como texto, con rutas y tamaños")
             .disabled(restos.isEmpty)
 
-            Spacer()
+            Spacer(minLength: 0)
 
             if store.borrando { ProgressView().controlSize(.small) }
 
-            HStack(spacing: 18) {
+            HStack(spacing: corta ? 12 : 18) {
                 VStack(alignment: .trailing, spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text("\(sel.count)")
-                            .font(.system(size: 28, weight: .bold, design: .rounded))
+                            .font(cifra)
                             .monospacedDigit()
                         Text("de \(borrables.count)")
                             .font(.callout)
@@ -860,7 +873,7 @@ struct BarraAccion: View {
                     .frame(width: 1, height: 38)
                 VStack(alignment: .trailing, spacing: 0) {
                     Text(Formato.tamano(total))
-                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                        .font(cifra)
                         .monospacedDigit()
                         .foregroundStyle(LinearGradient(colors: [Color.turquesa, Color.turquesa.opacity(0.7)],
                                                         startPoint: .top, endPoint: .bottom))
@@ -869,7 +882,8 @@ struct BarraAccion: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .padding(.horizontal, 18)
+            .fixedSize()
+            .padding(.horizontal, corta ? 12 : 18)
             .padding(.vertical, 8)
             .background(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -881,8 +895,10 @@ struct BarraAccion: View {
             )
 
             Button(role: .destructive) { store.pedirConfirmacion(modo) } label: {
-                Label(restablecer ? "Restablecer" : "Mover a la Papelera",
+                Label(restablecer ? "Restablecer" : corta ? "A la Papelera" : "Mover a la Papelera",
                       systemImage: restablecer ? "arrow.counterclockwise" : "trash")
+                    .lineLimit(1)
+                    .fixedSize()
                     .padding(.horizontal, 4)
             }
             .buttonStyle(.borderedProminent)
@@ -1186,11 +1202,11 @@ struct FilaArranque: View {
         HStack(spacing: 10) {
             Group {
                 if let a = e.app {
-                    Image(nsImage: store.icono(a.url)).resizable()
+                    IconoArchivo(a.url.path)
                 } else if let i = e.iconoPrograma {
-                    Image(nsImage: NSWorkspace.shared.icon(forFile: i)).resizable()
+                    IconoArchivo(i)
                 } else if e.tipo == .itemInicio && e.programaExiste {
-                    Image(nsImage: NSWorkspace.shared.icon(forFile: e.url.path)).resizable()
+                    IconoArchivo(e.url.path)
                 } else {
                     Image(systemName: e.tipo.icono).resizable().scaledToFit().foregroundStyle(.secondary).padding(3)
                 }
