@@ -53,7 +53,7 @@ arrancar {
     ok(nueva("VLC") == nil, "VLC al día"); ok(n.resultado.sinFuente.contains { $0.nombreVisible == "Desconocida" }, "sin fuente a la vista")
     ok(n.resultado.sinRespuesta.contains { $0.nombreVisible == "Rota" }, "sin respuesta a la vista")
     ok(n.resultado.nuevas.count + n.resultado.alDia + n.resultado.sinFuente.count + n.resultado.sinRespuesta.count == n.total, "no se pierde ninguna")
-    n.verSinFuente = true; await captura("novedades")
+    n.verSinFuente = true; await captura("novedades"); ventana.setContentSize(NSSize(width: 960, height: 560)); await captura("novedades-estrecha")
     let i0 = Date(); s.modo = .apps
     await esperar(60) { Iconos.shared.icono("/Applications/Safari.app") != nil }
     print("icono de Safari: \(Iconos.shared.icono("/Applications/Safari.app") != nil) en \(Int(Date().timeIntervalSince(i0))) s"); await captura("apps")
