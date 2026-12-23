@@ -1,0 +1,49 @@
+import SwiftUI
+import AppKit
+for (a, b, r) in [("1.10.2", "1.9", 1), ("2.0b3", "2.0", -1), ("2.0", "2.0.0", 0), ("5.4 (12)", "5.4 (11)", 1), ("v1.2", "1.2", 0), ("1.0-beta", "1.0", -1), ("2.0b3", "1.9", 1), ("24.12.1", "24.2", 1), ("1.0rc1", "1.0b9", 1)] {
+    ok(Versiones.comparar(a, b).rawValue == r, "\(a) frente a \(b): \(Versiones.comparar(a, b).rawValue)")
+}
+func x(_ s: String) -> Data { ("<?xml version=\"1.0\"?><rss xmlns:sparkle=\"http://www.andymatuschak.org/xml-namespaces/sparkle\"><channel>" + s + "</channel></rss>").data(using: .utf8)! }
+let ap = x("""
+<item><sparkle:version>100</sparkle:version><sparkle:shortVersionString>1.0</sparkle:shortVersionString><enclosure url="a"/></item>
+<item><enclosure url="b" sparkle:version="120" sparkle:shortVersionString="1.2"/></item>
+<item><sparkle:version>130</sparkle:version><sparkle:channel>beta</sparkle:channel></item>
+<item><sparkle:version>140</sparkle:version><sparkle:minimumSystemVersion>99.0</sparkle:minimumSystemVersion></item>
+<item><enclosure url="c" sparkle:version="150" sparkle:os="windows"/></item>
+""")
+ok(LectorAppcast.ultima(ap)?.visible == "1.2", "appcast: sin betas, ni Windows, ni macOS futuros")
+ok(LectorAppcast.ultima("no soy xml".data(using: .utf8)!) == nil, "respuesta que no es un appcast")
+ok(!Novedades.hayNueva("7.0.1", visible: "7.0", interna: "7.0.1") && Novedades.hayNueva("7.0.2", visible: "7.0", interna: "7.0.1") && !Novedades.hayNueva("abc", visible: "1", interna: ""), "Homebrew con número interno")
+// Apps de mentira con fuentes de verdad
+func app(_ n: String, _ id: String, _ v: String, _ feed: String? = nil, mas: Bool = false) {
+    let c = "/Applications/\(n).app/Contents"; try! FileManager.default.createDirectory(atPath: c + "/MacOS", withIntermediateDirectories: true)
+    var d: [String: Any] = ["CFBundleIdentifier": id, "CFBundleName": n, "CFBundleExecutable": "x", "CFBundleShortVersionString": v, "CFBundleVersion": v, "CFBundlePackageType": "APPL"]
+    if let feed { d["SUFeedURL"] = feed }
+    NSDictionary(dictionary: d).write(toFile: c + "/Info.plist", atomically: true)
+    FileManager.default.createFile(atPath: c + "/MacOS/x", contents: Data([1]))
+    if mas { try! FileManager.default.createDirectory(atPath: c + "/_MASReceipt", withIntermediateDirectories: true); FileManager.default.createFile(atPath: c + "/_MASReceipt/receipt", contents: Data([1])) }
+}
+app("IINA", "com.colliderli.iina", "0.0.1", "https://www.iina.io/appcast.xml")
+app("Spotify", "com.spotify.client", "1.0")
+app("VLC", "org.videolan.vlc", "999.0")
+app("The Unarchiver", "com.macpaw.site.theunarchiver", "1.0", nil, mas: true)
+app("Magnet", "com.crowdcafe.windowmagnet", "1.0", nil, mas: true)
+app("Desconocida", "com.nadie.nada", "1.0")
+app("Rota", "com.rota.rota", "1.0", "https://no-existe.invalid/appcast.xml")
+
+arrancar {
+    let s = Store.shared, n = NovedadesStore.shared
+    esperar(30) { !s.cargandoApps }
+    s.modo = .actualizaciones; captura("novedades-inicio")
+    let t = Date(); n.buscar(s.apps); esperar(120) { !n.buscando }
+    print("tardó \(Int(Date().timeIntervalSince(t))) s")
+    for a in n.resultado.nuevas { print("   ", a.app.nombreVisible, a.app.version, "→", a.nueva, "|", a.origen, "|", a.destino?.absoluteString ?? "-") }
+    print("al día \(n.resultado.alDia); sin fuente: \(n.resultado.sinFuente.map(\.nombreVisible)); sin respuesta: \(n.resultado.sinRespuesta.map(\.nombreVisible))")
+    func nueva(_ x: String) -> AppConNovedad? { n.resultado.nuevas.first { $0.app.nombreVisible == x } }
+    ok(nueva("IINA") != nil, "IINA"); ok(nueva("Spotify")?.fuente == .homebrew, "Spotify por Homebrew")
+    ok(nueva("Magnet")?.fuente == .appStore, "Magnet por la App Store")
+    ok(nueva("VLC") == nil, "VLC al día"); ok(n.resultado.sinFuente.contains { $0.nombreVisible == "Desconocida" }, "sin fuente a la vista")
+    ok(n.resultado.sinRespuesta.contains { $0.nombreVisible == "Rota" }, "sin respuesta a la vista")
+    ok(n.resultado.nuevas.count + n.resultado.alDia + n.resultado.sinFuente.count + n.resultado.sinRespuesta.count == n.total, "no se pierde ninguna")
+    n.verSinFuente = true; captura("novedades")
+}
