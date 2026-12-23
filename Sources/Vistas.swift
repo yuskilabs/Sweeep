@@ -800,6 +800,8 @@ struct BotonMarcar: View {
                     .foregroundColor(.turquesa)
                 Text(titulo)
                     .font(.system(size: 13, weight: .medium))
+                    .lineLimit(1)
+                    .fixedSize()
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -823,37 +825,48 @@ struct BarraAccion: View {
     @Binding var marcados: Set<String>
     let modo: Store.Modo
 
+    /// Si no cabe entera, pasa a la versión corta: nunca se parte el texto.
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            barra(corta: false)
+            barra(corta: true)
+        }
+    }
+
+    func barra(corta: Bool) -> some View {
         let borrables = restos.filter { !$0.soloInfo }
         let sel = borrables.filter { marcados.contains($0.id) }.sinAnidados
         let total = sel.reduce(Int64(0)) { $0 + $1.tamano }
         let restablecer = modo == .apps && store.accion == .restablecer
-        return HStack(spacing: 12) {
-            BotonMarcar(titulo: "Marcar todo", icono: "checkmark.square.fill") {
+        let cifra = Font.system(size: corta ? 22 : 28, weight: .bold, design: .rounded)
+        return HStack(spacing: corta ? 8 : 12) {
+            BotonMarcar(titulo: corta ? "Todo" : "Marcar todo", icono: "checkmark.square.fill") {
                 marcados.formUnion(borrables.map(\.id))
             }
+            .help("Marcar todo")
             .disabled(borrables.isEmpty)
-            BotonMarcar(titulo: "Desmarcar todo", icono: "square") {
+            BotonMarcar(titulo: corta ? "Nada" : "Desmarcar todo", icono: "square") {
                 marcados.subtract(borrables.map(\.id))
             }
+            .help("Desmarcar todo")
             .disabled(sel.isEmpty)
             Button { store.copiarLista(restos, marcados: marcados, modo: modo) } label: {
-                Label(store.listaCopiada ? "Copiada" : "Copiar lista",
-                      systemImage: store.listaCopiada ? "checkmark" : "doc.on.doc")
+                let icono = store.listaCopiada ? "checkmark" : "doc.on.doc"
+                if corta { Image(systemName: icono) } else { Label(store.listaCopiada ? "Copiada" : "Copiar lista", systemImage: icono) }
             }
             .buttonStyle(.borderless)
             .help("Copia la lista de restos como texto, con rutas y tamaños")
             .disabled(restos.isEmpty)
 
-            Spacer()
+            Spacer(minLength: 0)
 
             if store.borrando { ProgressView().controlSize(.small) }
 
-            HStack(spacing: 18) {
+            HStack(spacing: corta ? 12 : 18) {
                 VStack(alignment: .trailing, spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text("\(sel.count)")
-                            .font(.system(size: 28, weight: .bold, design: .rounded))
+                            .font(cifra)
                             .monospacedDigit()
                         Text("de \(borrables.count)")
                             .font(.callout)
@@ -868,7 +881,7 @@ struct BarraAccion: View {
                     .frame(width: 1, height: 38)
                 VStack(alignment: .trailing, spacing: 0) {
                     Text(Formato.tamano(total))
-                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                        .font(cifra)
                         .monospacedDigit()
                         .foregroundStyle(LinearGradient(colors: [Color.turquesa, Color.turquesa.opacity(0.7)],
                                                         startPoint: .top, endPoint: .bottom))
@@ -877,7 +890,8 @@ struct BarraAccion: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .padding(.horizontal, 18)
+            .fixedSize()
+            .padding(.horizontal, corta ? 12 : 18)
             .padding(.vertical, 8)
             .background(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -889,8 +903,10 @@ struct BarraAccion: View {
             )
 
             Button(role: .destructive) { store.pedirConfirmacion(modo) } label: {
-                Label(restablecer ? "Restablecer" : "Mover a la Papelera",
+                Label(restablecer ? "Restablecer" : corta ? "A la Papelera" : "Mover a la Papelera",
                       systemImage: restablecer ? "arrow.counterclockwise" : "trash")
+                    .lineLimit(1)
+                    .fixedSize()
                     .padding(.horizontal, 4)
             }
             .buttonStyle(.borderedProminent)

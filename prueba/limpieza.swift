@@ -48,6 +48,8 @@ arrancar {
     ok(marcado("Downloads/Foo Prueba 1.0.dmg"), "dmg"); ok(hay("Desktop/Otra.pkg") != nil && !marcado("Desktop/Otra.pkg"), "pkg del Escritorio")
     let ic = "Library/Mobile Documents/com~apple~CloudDocs/Foo Prueba.zip"; ok(hay(ic) != nil && !marcado(ic), "iCloud sin marcar: \(hay(ic)?.detalle ?? "-")")
     await captura("limpieza-lista")
+    ventana.setContentSize(NSSize(width: 1300, height: 700)); await captura("limpieza-ancha")
+    ventana.setContentSize(NSSize(width: 900, height: 560)); await captura("limpieza-estrecha")
     // Borrado de verdad
     s.pedirConfirmacion(.limpieza); s.confirmando = false
     let n = s.seleccionados(.limpieza).count
