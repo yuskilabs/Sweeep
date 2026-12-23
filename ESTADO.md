@@ -1,6 +1,6 @@
 # Sweeep: estado del proyecto
 
-Última actualización: 23/12/2026 · versión: **2.5.2**
+Última actualización: 23/12/2026 · versión: **2.6**
 
 ## Qué es
 
@@ -16,7 +16,7 @@ Desinstalador para macOS de Alejandro (antes **SinRastro**; renombrado en la 2.0
 1. Se sube el cambio a `main`. GitHub Actions (`.github/workflows/compilar.yml`, en `macos-26-intel` porque los Mac arm64 de GitHub se quedaban sin máquina; el resultado sigue siendo arm64) compila con `build.sh` (app + extensión Finder Sync), firma con el certificado estable y publica `Sweeep_vX.Y.Z.zip` en la rama **`app`**.
 2. El registro de compilación se publica en la rama **`registro`** (`build.log` y `ESTADO.txt` con éxito o fallo). Es la única forma de ver errores: desde la sesión de Claude no se pueden descargar los artefactos de Actions ni hay `gh` autenticado. El estado del run se consulta con la API pública: `curl -s https://api.github.com/repos/yuskilabs/SinRastro/actions/runs?per_page=1`.
 3. Entrega: `git clone --depth 1 -b app https://github.com/yuskilabs/SinRastro` y **mandar el zip por el chat**, con la versión en el nombre. No se usa la carpeta de Descargas ni los `.command`.
-4. El usuario descomprime y sustituye la app en Aplicaciones. Si Gatekeeper lo pide, «Abrir igualmente». El Acceso total al disco se conserva entre versiones gracias a la firma estable.
+4. Desde la 2.6 la app se actualiza desde la rama `app` (`VERSION.txt` + zip), así que **no cambiar el nombre del zip, el de la app ni el formato de `VERSION.txt`** («Sweeep vX.Y · …»). Si cambia el certificado, las versiones instaladas rechazarán la nueva y habrá que instalarla a mano. A mano: el usuario descomprime y sustituye la app en Aplicaciones. Si Gatekeeper lo pide, «Abrir igualmente». El Acceso total al disco se conserva entre versiones gracias a la firma estable.
 
 Versiones: cambio muy pequeño → tercer número (1.2.1); mediano → segundo (1.3); muy grande → primero (2.0). Subir `CFBundleShortVersionString` y `CFBundleVersion` en `Info.plist` (la extensión copia la versión en `build.sh`). Actualizar también este archivo y el LÉEME en cada versión.
 
@@ -27,6 +27,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 ## Estructura del código
 
 - `Sources/App.swift`: arranque, ventana única, escena de Ajustes, apertura de apps y enlaces `sweeep://`.
+- `Sources/Actualizador.swift`: `Actualizacion` (leer versión, descargar, comprobar firma, sustituir, reabrir) y `Actualizador` (estado para la interfaz).
 - `Sources/Store.swift`: estado de la interfaz (ObservableObject): lista de apps, selección múltiple, orden, análisis, borrado, huérfanos, historial y restaurar.
 - `Sources/Ajustes.swift` + `AjustesView.swift`: preferencias (UserDefaults) y panel de Ajustes.
 - `Sources/Apps.swift`: apps instaladas y su huella (Bundle ID, Team ID, App Groups, componentes internos, tamaño, último uso).
@@ -54,8 +55,9 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 - Nombre: «Sweep» está muy usado por otros limpiadores de Mac; «Sweeep» (tres e) estaba prácticamente libre.
 - Menú del Finder: una sola entrada «Sweeep» con el logo y submenú Desinstalar / Restablecer (extensión Finder Sync; se activa o desactiva en Ajustes con `pluginkit`). El icono del menú es el de la app (con recuadro) a 18 pt, en versión clara u oscura según el modo, con una marca simplificada para tamaños pequeños (`Resources/MenuClaro.png` / `MenuOscuro.png`).
 
-## Funciones actuales (2.5)
+## Funciones actuales (2.6)
 
+- Actualización de Sweeep (2.6): mira `raw.githubusercontent.com/yuskilabs/Sweeep/app/VERSION.txt` al abrir (como mucho una vez al día si se queda abierta; ajuste `buscarActualizaciones`). Aviso al pie de la barra lateral, sección en Ajustes y entrada en el menú Sweeep. Nada se instala sin pulsar. La nueva debe cumplir el requisito de firma de la instalada (identificador + certificado). La anterior va a la Papelera; si algo falla se devuelve. La descarga no lleva cuarentena, así que no sale «Abrir igualmente». GitHub guarda en caché esos archivos unos 5 minutos.
 - Desinstalar y Restablecer (borra datos y ajustes; deja la app), para una o varias apps.
 - Búsqueda en la Librería del usuario y del sistema, `/private/var/folders`, `/Users/Shared`, recibos .pkg, enlaces de terminal, iCloud Drive (sin marcar), permisos TCC, fichas de Homebrew, extensiones del sistema/red y VPN (informativas) y Librería de root (opcional, con contraseña).
 - Agentes de arranque detenidos con `launchctl bootout`. Reinicio de `cfprefsd` tras borrar preferencias. Quitar del Dock.
@@ -81,6 +83,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 
 ## Historial
 
+- 2.6: Sweeep se actualiza desde GitHub con un clic. Extensiones: nombre real de los perfiles de Chrome y similares (`Local State`), «Puede ser de…» por el nombre (`parecida`) y sin «0 KB» en las de navegador.
 - 2.5.2: correcciones tras revisar el código. (1) Homebrew: ya no se ejecuta `brew uninstall --cask --force` (borraba sin pasar por la Papelera, incluso la app si no se había podido mover); la carpeta del Caskroom va a la Papelera. (2) Exclusiones: una carpeta que contiene algo excluido sale como aviso y no se mueve (`Resto.proteger`), con un último control en `Borrador`. (3) Un Bundle ID solo coincide entero (`Coincidencia.contieneID`): `com.google.chromeremotedesktop` ya no es «Seguro» de Chrome. (4) Lo propio de una app dentro de una carpeta de fabricante compartida (`Google/Chrome`) se enseña aparte; antes `terminar` lo descartaba. `sinAnidados` evita contarlo o moverlo dos veces. (5) Historial: si algo no se pudo devolver, la entrada sigue disponible con lo pendiente.
 - 2.5.1: firma con el certificado nuevo «Yuskilabs» (hay que volver a dar los permisos una vez).
 - 2.5: Arranque distingue los plist sin programa («No arranca nada», interruptor apagado y bloqueado), que salían como «Desactivado en Ajustes» (los keystone antiguos de Google). Pestaña Extensiones, ficha de seguridad, carpetas de apps y plazo de «sin usar». Pestañas en dos filas. Arranque ya no se queda cargando si se abre antes de leer las apps.
@@ -108,6 +111,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 
 ## Pendiente de comprobar en el Mac
 
+- 2.6: la primera actualización real desde la app (probado en un Mac de GitHub con una app de prueba, sin interfaz) y que los permisos se conserven.
 - 2.5.2: Chrome con otra app de Google instalada («Google» Compartido y sin marcar, «Chrome» de dentro aparte), una exclusión dentro de una carpeta de restos y, si hay casks, que `brew list --cask` deje de enseñar la app.
 - 2.5: ficha (App Store, notarizada y app propia; permisos permitidos y denegados), Extensiones (nombres de Chrome y Safari), carpeta añadida y disco desconectado, plazo y pestañas en dos filas.
 - 2.4.1: que lo apagado en Ajustes salga como «Desactivado en Ajustes» y los servicios (daemons) salgan con su estado real (depende de que `launchctl print system/…` funcione sin contraseña).
@@ -136,7 +140,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 
 ## Ideas pendientes
 
-- 2.6: buscar actualizaciones (App Store, Homebrew y Sparkle), solo avisar. Propuesta el 23/12, sin confirmar.
+- Buscar actualizaciones de las demás apps (App Store, Homebrew y Sparkle), solo avisar. Propuesta el 23/12, sin confirmar.
 - El usuario no quiso los atajos ⌘1 a ⌘6 para las pestañas (23/12).
 
 - No se tocan a propósito: extensiones instaladas desde la tienda del navegador (se quitan en el navegador), Documentos/Escritorio, ~/Library/CloudStorage (archivos del usuario), llavero.
