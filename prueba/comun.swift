@@ -8,6 +8,7 @@ func esperar(_ s: Double, hasta: () -> Bool = { false }) {
 }
 var ventana: NSWindow!
 func abrirVentana(oscuro: Bool = true) {
+    print("abriendo ventana")
     _ = NSApplication.shared
     NSApp.setActivationPolicy(.regular)
     NSApp.appearance = NSAppearance(named: oscuro ? .darkAqua : .aqua)
@@ -18,9 +19,10 @@ func abrirVentana(oscuro: Bool = true) {
     esperar(2)
 }
 func captura(_ nombre: String) {
+    print("capturando \(nombre)")
     esperar(1)
     let png = "/tmp/\(nombre).png", jpg = "/tmp/\(nombre).jpg"
-    Buscador.ejecutar("/usr/sbin/screencapture", ["-x", "-o", "-l\(ventana.windowNumber)", png])
+    Buscador.ejecutar("/usr/bin/perl", ["-e", "alarm 8; exec @ARGV", "/usr/sbin/screencapture", "-x", "-o", "-l\(ventana.windowNumber)", png])
     if !FileManager.default.fileExists(atPath: png) {
         print("captura por cacheDisplay")
         let v = ventana.contentView!, r = v.bitmapImageRepForCachingDisplay(in: v.bounds)!

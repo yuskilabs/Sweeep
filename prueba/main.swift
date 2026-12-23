@@ -21,10 +21,6 @@ for r in ["", "/Library", "/Library/Preferences/x.plist", "/Library/Application 
 for r in ["/", "/System/x", "/Library/Caches/x", "/Applications/Foo.app", "/Users/otro/x", "/Volumes/Disco", "/private/var/x"] { ok(AnalisisEspacio.intocable(r) != nil, "protegido \(r)") }
 for r in ["/Downloads/peli.mkv", "/Documents/Clase/v.mp4", "/Library/Caches/com.foo", "/Library/Application Support/Foo/modelos", "/.ollama/models"] { ok(AnalisisEspacio.intocable(casa + r) == nil, "se puede ~\(r)") }
 ok(AnalisisEspacio.intocable("/Volumes/Disco/pelis") == nil, "disco externo")
-// Todo el Mac: velocidad
-let t0 = Date(); let b = AnalisisEspacio(); let todo = b.recorrer("/") { _, _, _ in }
-print("todo el Mac: \(Formato.tamano(todo?.tamano ?? 0)), \(todo?.archivos ?? 0) archivos, \(Date().timeIntervalSince(t0)) s, sin permiso \(b.carpetasSinPermiso)")
-print(todo?.hijos.prefix(6).map { "\($0.ruta) \(Formato.tamano($0.tamano))" } ?? [])
 // Cancelar
 let c = AnalisisEspacio(); c.cancelar(); ok(c.recorrer("/") { _, _, _ in } == nil, "cancelar")
 // Pantallas y borrado de verdad con la interfaz
