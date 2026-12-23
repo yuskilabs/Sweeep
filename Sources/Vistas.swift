@@ -56,6 +56,7 @@ struct ContentView: View {
                 case .limpieza: VistaLimpieza()
                 case .arranque: VistaArranque()
                 case .espacio: VistaEspacio()
+                case .actualizaciones: VistaNovedades()
                 case .extensiones: VistaExtensiones()
                 case .historial: VistaHistorial()
                 }
@@ -162,6 +163,9 @@ struct BarraLateral: View {
             } else if store.modo == .espacio {
                 TextoLateral(icono: "chart.bar.xaxis",
                              texto: "Las cachés vuelven a crecer. Lo que de verdad libera espacio son las carpetas y los archivos grandes que ya no usas.")
+            } else if store.modo == .actualizaciones {
+                TextoLateral(icono: "arrow.down.app",
+                             texto: "Las apps que no se actualizan solas se quedan con fallos ya corregidos. Aquí ves cuáles y dónde actualizarlas.")
             } else if store.modo == .extensiones {
                 TextoLateral(icono: "puzzlepiece.extension",
                              texto: "Complementos que las apps añaden a macOS y extensiones de tus navegadores. Las de navegador solo se enseñan.")

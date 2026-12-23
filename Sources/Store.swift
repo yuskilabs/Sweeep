@@ -12,7 +12,7 @@ final class Store: ObservableObject {
     static let shared = Store()
 
     enum Modo: String, CaseIterable, Identifiable {
-        case apps = "Apps", huerfanos = "Huérfanos", limpieza = "Limpieza", espacio = "Espacio", arranque = "Arranque", extensiones = "Extensiones", historial = "Historial"
+        case apps = "Apps", huerfanos = "Huérfanos", limpieza = "Limpieza", espacio = "Espacio", actualizaciones = "Actualizaciones", arranque = "Arranque", extensiones = "Extensiones", historial = "Historial"
         var id: String { rawValue }
     }
 
@@ -193,6 +193,7 @@ final class Store: ObservableObject {
         case .arranque: titulo = "Arranque"
         case .extensiones: titulo = "Extensiones"
         case .espacio: titulo = "Espacio"
+        case .actualizaciones: titulo = "Actualizaciones"
         }
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         var t = "Sweeep \(version) · \(titulo) · \(Formato.fecha.string(from: Date()))\n"
@@ -446,6 +447,7 @@ final class Store: ObservableObject {
         case .arranque: if !buscandoArranque { buscarArranque() }
         case .extensiones: if !buscandoExtensiones { buscarExtensiones() }
         case .espacio: if !EspacioStore.shared.analizando { EspacioStore.shared.analizar() }
+        case .actualizaciones: if !cargandoApps { NovedadesStore.shared.buscar(apps) }
         case .historial: break
         }
     }

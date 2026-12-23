@@ -32,6 +32,7 @@ Desinstalador sencillo para macOS. Borra una app y **todos** sus restos: contene
 - **Limpieza**: cachés y registros de tus apps, de herramientas de desarrollo y de apps de IA (sin tocar tus conversaciones), instaladores olvidados y descargas a medias.
 - **Reparar**: rehace la lista de «Abrir con», los iconos, la Vista rápida o el índice de Spotlight.
 - **Avisa si una app borrada sigue en tu configuración** de la terminal o de los servidores MCP, con el número de línea.
+- **Pestaña Actualizaciones**: qué apps tienen una versión nueva y dónde actualizarlas. Solo avisa, y solo consulta cuando pulsas.
 - **Ficha de seguridad** de cada app: si Apple la ha verificado, quién la firma y qué permisos de privacidad tiene permitidos o denegados, con un clic para cambiarlos en Ajustes.
 - **Carpetas de apps**: además de Aplicaciones, puedes añadir otras carpetas o discos donde guardes apps.
 - **Tamaño real**: la lista se puede ordenar por «Con datos», que suma a la app lo que ocupan sus datos, contenedores y cachés.

@@ -1,6 +1,6 @@
 # Sweeep: estado del proyecto
 
-Última actualización: 23/12/2026 · versión: **2.8**
+Última actualización: 23/12/2026 · versión: **2.9**
 
 ## Qué es
 
@@ -55,7 +55,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 - Nombre: «Sweep» está muy usado por otros limpiadores de Mac; «Sweeep» (tres e) estaba prácticamente libre.
 - Menú del Finder: una sola entrada «Sweeep» con el logo y submenú Desinstalar / Restablecer (extensión Finder Sync; se activa o desactiva en Ajustes con `pluginkit`). El icono del menú es el de la app (con recuadro) a 18 pt, en versión clara u oscura según el modo, con una marca simplificada para tamaños pequeños (`Resources/MenuClaro.png` / `MenuOscuro.png`).
 
-## Funciones actuales (2.8)
+## Funciones actuales (2.9)
 
 - Actualización de Sweeep (2.6): mira `raw.githubusercontent.com/yuskilabs/Sweeep/app/VERSION.txt` al abrir (como mucho una vez al día si se queda abierta; ajuste `buscarActualizaciones`). Aviso al pie de la barra lateral, sección en Ajustes y entrada en el menú Sweeep. Nada se instala sin pulsar. La nueva debe cumplir el requisito de firma de la instalada (identificador + certificado). La anterior va a la Papelera; si algo falla se devuelve. La descarga no lleva cuarentena, así que no sale «Abrir igualmente». GitHub guarda en caché esos archivos unos 5 minutos.
 - Desinstalar y Restablecer (borra datos y ajustes; deja la app), para una o varias apps.
@@ -84,10 +84,12 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 - Limpieza ampliada (2.8, `Sources/LimpiezaExtra.swift`): `electron` (solo si se reconoce Chromium por «Code Cache», «GPUCache» o «CachedData»), `sitios` (rutas fijas; las que tienen `aviso` salen sin marcar: modelos de IA, Playwright, máquina virtual de Claude…), `versionesClaude` (conserva la que se usa y la más nueva), `descargasAMedias` (las de menos de 3 días, sin marcar). De las apps de IA no se tocan conversaciones, memorias ni skills. Lo de iCloud, siempre sin marcar.
 - Reparar (2.8, `enum Reparacion`): cada una pide confirmación. Iconos y Spotlight piden contraseña. La caché de iconos va a la Papelera.
 - Menciones (2.8, `enum Menciones`): solo aviso, con el número de línea; nunca se enseña el contenido, que puede llevar claves. `Resto.clave` permite varios avisos sobre el mismo archivo.
+- Pestaña Actualizaciones (2.9, `Sources/Novedades.swift` + `VistaNovedades.swift`): App Store con `itunes.apple.com/lookup`, appcast de Sparkle (`SUFeedURL`; sin betas ni versiones que no valen para este macOS) y, si no, la versión de `cask.json`. Solo consulta al pulsar. Las apps sin fuente o que no contestan se enseñan al pie, no se callan.
 - Registro en `~/Library/Logs/Sweeep.log`.
 
 ## Historial
 
+- 2.9: pestaña **Actualizaciones**: qué apps tienen una versión nueva según la App Store, su autor (Sparkle) o Homebrew. Solo avisa.
 - 2.8: Limpieza más completa (cachés internas de apps Electron, Homebrew y herramientas de desarrollo, Claude Code y otras apps de IA, descargas a medias, instaladores también en Escritorio e iCloud Drive), menú **Reparar** (Abrir con, iconos, Vista rápida, Spotlight) y aviso en Huérfanos de apps borradas que siguen en la configuración de la terminal o de MCP.
 - 2.7: pestaña **Espacio**: carpetas ordenadas por tamaño con barras y archivos grandes (≥ 50 MB), con filtro por antigüedad. Nada marcado; todo a la Papelera. Carpetas del sistema, contenedores, fototecas, llaveros y configuración, con candado. Los iconos se cargan por detrás: la ventana se quedaba parada mientras macOS los preparaba. Calcular tamaños va en su propia cola y ya no hace esperar a búsquedas ni borrados. La barra inferior tiene versión corta y no se parte en ventanas estrechas.
 - 2.6: Sweeep se actualiza desde GitHub con un clic. Extensiones: nombre real de los perfiles de Chrome y similares (`Local State`), «Puede ser de…» por el nombre (`parecida`) y sin «0 KB» en las de navegador.
@@ -118,6 +120,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 
 ## Pendiente de comprobar en el Mac
 
+- 2.9: falsos avisos en Actualizaciones (versiones que Homebrew escribe de otra forma).
 - 2.8: reparar iconos y Spotlight (piden contraseña; en GitHub solo se probaron las órdenes, sin el diálogo). Que Limpieza no proponga nada que se eche en falta.
 - 2.7: Espacio en el Mac del usuario: tiempo de «Tu carpeta» y «Todo el Mac», y que nada delicado se pueda marcar.
 - 2.6: la primera actualización real desde la app (probado en un Mac de GitHub con una app de prueba, sin interfaz) y que los permisos se conserven.
@@ -149,7 +152,6 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 
 ## Ideas pendientes
 
-- Buscar actualizaciones de las demás apps (App Store, Homebrew y Sparkle), solo avisar. Propuesta el 23/12, sin confirmar.
 - El usuario no quiso los atajos ⌘1 a ⌘6 para las pestañas (23/12).
 
 - No se tocan a propósito: extensiones instaladas desde la tienda del navegador (se quitan en el navegador), Documentos/Escritorio, ~/Library/CloudStorage (archivos del usuario), llavero.

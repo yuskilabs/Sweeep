@@ -200,6 +200,8 @@ enum Homebrew {
     struct Ficha {
         let token: String
         let rutas: [String]
+        var version: String?     // la última publicada; nil si el autor no la numera
+        var web: URL?
     }
 
     static let api = URL(string: "https://formulae.brew.sh/api/cask.json")!
@@ -231,6 +233,15 @@ enum Homebrew {
                 Ajustes.shared.fechaHomebrew = fecha
             }
         }
+    }
+
+    /// Para buscar actualizaciones hace falta la lista del día. Se llama fuera del hilo principal.
+    static func ponerAlDia() {
+        let viejo = fecha.map { Date().timeIntervalSince($0) > 86400 } ?? true
+        if viejo { descargar() }
+        lock.lock(); let listo = cargado; lock.unlock()
+        if viejo || !listo { indexar() }
+        DispatchQueue.main.async { Ajustes.shared.fechaHomebrew = fecha }
     }
 
     private static func descargar() {
@@ -269,9 +280,17 @@ enum Homebrew {
                     }
                 }
             }
-            guard !apps.isEmpty, !rutas.isEmpty else { continue }
-            let f = Ficha(token: token, rutas: rutas.filter { $0.hasPrefix("/") || $0.hasPrefix("~") })
-            for app in apps { nuevo[(app as NSString).lastPathComponent.lowercased()] = f }
+            guard !apps.isEmpty else { continue }
+            var f = Ficha(token: token, rutas: rutas.filter { $0.hasPrefix("/") || $0.hasPrefix("~") })
+            // «1.2.3,4567»: detrás de la coma va el número interno.
+            if let v = (cask["version"] as? String)?.split(separator: ",").first.map(String.init), v != "latest" { f.version = v }
+            f.web = (cask["homepage"] as? String).flatMap(URL.init(string:))
+            for app in apps {
+                let k = (app as NSString).lastPathComponent.lowercased()
+                // Las variantes («firefox@beta») comparten nombre con la normal, que es la que vale.
+                if nuevo[k] != nil && token.contains("@") { continue }
+                nuevo[k] = f
+            }
         }
         lock.lock(); indice = nuevo; cargado = true; lock.unlock()
         Log.write("homebrew: \(nuevo.count) apps con ficha")
