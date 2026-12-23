@@ -37,6 +37,7 @@ struct ElementoArranque: Identifiable, Hashable {
     var app: AppInfo?             // app a la que pertenece, si se sabe
     var seguro = false            // true: el programa está dentro de la app o coincide su identificador
     var desactivadoEnAjustes = false   // no lo ha desactivado Sweeep pero macOS no lo carga (Ajustes › Ítems de inicio)
+    var sinPrograma = false       // el plist no indica qué arrancar: no hace nada
     var nombrePrograma: String?   // nombre del .app o .bundle que lo ejecuta (si no es de una app concreta)
     var iconoPrograma: String?    // ruta de ese .app o .bundle
     var fabricante: [String] = [] // apps instaladas del mismo fabricante (cuando no es de una sola)
@@ -83,7 +84,8 @@ enum Arranque {
                     : cargadosUsuario.contains(etiqueta)
                 var e = ElementoArranque(tipo: tipo, etiqueta: etiqueta, url: u, programa: programa,
                                          activo: !desactivado && cargado)
-                e.desactivadoEnAjustes = !desactivado && !cargado
+                e.sinPrograma = programa == nil && d["BundleProgram"] == nil && !cargado
+                e.desactivadoEnAjustes = !desactivado && !cargado && !e.sinPrograma
                 e.enMarcha = tipo != .servicio && enMarcha.contains(etiqueta)
                 if let p = programa, p.hasPrefix("/") { e.programaExiste = fm.fileExists(atPath: p) }
                 let d2 = dueno(etiqueta: etiqueta, programa: programa, apps: apps)

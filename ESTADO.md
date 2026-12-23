@@ -81,7 +81,7 @@ Mismo certificado autofirmado que BrilloSolar (nombre común «BrilloSolar Yuski
 
 ## Historial
 
-- 2.5: pestaña Extensiones, ficha de seguridad, carpetas de apps y plazo de «sin usar». Pestañas en dos filas. Arranque ya no se queda cargando si se abre antes de leer las apps.
+- 2.5: Arranque distingue los plist sin programa («No arranca nada», interruptor apagado y bloqueado), que salían como «Desactivado en Ajustes» (los keystone antiguos de Google). Pestaña Extensiones, ficha de seguridad, carpetas de apps y plazo de «sin usar». Pestañas en dos filas. Arranque ya no se queda cargando si se abre antes de leer las apps.
 - 2.4.1: Arranque ya no atribuye a una app lo que solo es del mismo fabricante (el actualizador de Google salía como «Gemini»): sale con el nombre de su .app/.bundle, su icono y «Compartido · de Chrome, Gemini». El interruptor lee también lo desactivado en Ajustes › Ítems de inicio › Actividad en segundo plano (no queda en `print-disabled`): activo = sin desactivar con launchctl **y** cargado (`launchctl list` para agentes, `launchctl print system/etiqueta` para servicios). Si al activar macOS no lo carga, se avisa y se abre ese panel.
 - 2.4: pestaña Arranque (interruptor, Finder y Papelera), perfiles de configuración, orden por tamaño con datos y atajos ⌘F, ⌘R y ⌘⌫. Barra lateral algo más ancha para las cinco pestañas.
 - 2.3: apps duplicadas (con datos protegidos para la copia que se queda), menú del clic derecho en los restos con vista rápida y exclusión, y «Copiar lista».

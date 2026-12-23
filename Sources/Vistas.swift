@@ -1168,7 +1168,7 @@ struct FilaArranque: View {
                     if e.enMarcha && e.activo {
                         Text("En marcha").font(.caption2.weight(.semibold)).foregroundColor(.green)
                     }
-                    if !e.activo {
+                    if !e.activo && !e.sinPrograma {
                         Text(e.desactivadoEnAjustes ? "Desactivado en Ajustes" : "Desactivado")
                             .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
                             .help(e.desactivadoEnAjustes ? "Lo desactivaste en Ajustes › General › Ítems de inicio › Actividad en segundo plano" : "Desactivado con Sweeep (launchctl)")
@@ -1180,10 +1180,13 @@ struct FilaArranque: View {
                 }
                 Text(e.tipo == .itemInicio ? Formato.ruta(e.url)
                      : e.fabricante.isEmpty ? e.etiqueta
-                     : "\(e.etiqueta) · de \(e.fabricante.joined(separator: ", "))")
+                     : (e.nombre == e.etiqueta ? "De " : "\(e.etiqueta) · de ") + e.fabricante.joined(separator: ", "))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                     .textSelection(.enabled)
-                if !e.programaExiste {
+                if e.sinPrograma {
+                    Label("No arranca nada: su archivo no indica ningún programa. Suele ser un resto de una versión antigua", systemImage: "info.circle")
+                        .font(.caption2).foregroundStyle(.secondary)
+                } else if !e.programaExiste {
                     Label(e.tipo == .itemInicio ? "La app ya no existe" : "Su programa ya no existe: es un resto de una app borrada",
                           systemImage: "exclamationmark.triangle.fill")
                         .font(.caption2).foregroundColor(.orange)
@@ -1204,7 +1207,7 @@ struct FilaArranque: View {
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .controlSize(.small)
-                .disabled(store.cambiandoArranque.contains(e.id) || (!e.activo && !e.programaExiste && e.tipo == .itemInicio))
+                .disabled(store.cambiandoArranque.contains(e.id) || e.sinPrograma || (!e.activo && !e.programaExiste && e.tipo == .itemInicio))
                 .help(e.activo ? "Desactivar (no borra nada)" : "Volver a activar")
             Button { NSWorkspace.shared.activateFileViewerSelecting([e.url]) } label: {
                 Image(systemName: "magnifyingglass")
