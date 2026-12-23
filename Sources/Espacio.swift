@@ -202,7 +202,7 @@ final class EspacioStore: ObservableObject {
     static let shared = EspacioStore()
 
     enum Vista: String, CaseIterable, Identifiable {
-        case carpetas = "Carpetas", grandes = "Archivos grandes"
+        case carpetas = "Carpetas", grandes = "Archivos grandes", duplicados = "Duplicados"
         var id: String { rawValue }
     }
 
@@ -271,7 +271,7 @@ final class EspacioStore: ObservableObject {
         if p.runModal() == .OK, let u = p.url { analizar(u.path) }
     }
 
-    private func medirDisco() {
+    func medirDisco() {
         let v = try? URL(fileURLWithPath: origen).resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityKey,
                                                                            .volumeAvailableCapacityForImportantUsageKey])
         capacidad = Int64(v?.volumeTotalCapacity ?? 0)
@@ -317,7 +317,7 @@ final class EspacioStore: ObservableObject {
     /// Después de borrar: quita del árbol lo que ya no está.
     func quitar(_ rutas: Set<String>) {
         for r in rutas {
-            guard let n = marcados[r] else { continue }
+            guard let n = marcados[r] ?? grandes.first(where: { $0.ruta == r }) else { continue }
             n.quitar()
             marcados[r] = nil
         }

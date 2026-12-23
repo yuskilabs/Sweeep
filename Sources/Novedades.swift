@@ -195,7 +195,7 @@ enum Novedades {
     private static func tienda(_ a: AppInfo, _ visible: String) -> Consulta {
         var c = URLComponents(string: "https://itunes.apple.com/lookup")!
         c.queryItems = [URLQueryItem(name: "bundleId", value: a.bundleID),
-                        URLQueryItem(name: "country", value: Locale.current.regionCode?.lowercased() ?? "es")]
+                        URLQueryItem(name: "country", value: Locale.current.region?.identifier.lowercased() ?? "es")]
         guard let d = descargar(c.url!), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
               let lista = j["results"] as? [[String: Any]] else { return .sinRespuesta }
         // Una app puede estar para iPhone y para Mac con el mismo identificador.

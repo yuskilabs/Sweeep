@@ -1,6 +1,6 @@
 # Sweeep: estado del proyecto
 
-Última actualización: 23/12/2026 · versión: **2.9**
+Última actualización: 23/12/2026 · versión: **3.0**
 
 ## Qué es
 
@@ -55,7 +55,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 - Nombre: «Sweep» está muy usado por otros limpiadores de Mac; «Sweeep» (tres e) estaba prácticamente libre.
 - Menú del Finder: una sola entrada «Sweeep» con el logo y submenú Desinstalar / Restablecer (extensión Finder Sync; se activa o desactiva en Ajustes con `pluginkit`). El icono del menú es el de la app (con recuadro) a 18 pt, en versión clara u oscura según el modo, con una marca simplificada para tamaños pequeños (`Resources/MenuClaro.png` / `MenuOscuro.png`).
 
-## Funciones actuales (2.9)
+## Funciones actuales (3.0)
 
 - Actualización de Sweeep (2.6): mira `raw.githubusercontent.com/yuskilabs/Sweeep/app/VERSION.txt` al abrir (como mucho una vez al día si se queda abierta; ajuste `buscarActualizaciones`). Aviso al pie de la barra lateral, sección en Ajustes y entrada en el menú Sweeep. Nada se instala sin pulsar. La nueva debe cumplir el requisito de firma de la instalada (identificador + certificado). La anterior va a la Papelera; si algo falla se devuelve. La descarga no lleva cuarentena, así que no sale «Abrir igualmente». GitHub guarda en caché esos archivos unos 5 minutos.
 - Desinstalar y Restablecer (borra datos y ajustes; deja la app), para una o varias apps.
@@ -85,10 +85,13 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 - Reparar (2.8, `enum Reparacion`): cada una pide confirmación. Iconos y Spotlight piden contraseña. La caché de iconos va a la Papelera.
 - Menciones (2.8, `enum Menciones`): solo aviso, con el número de línea; nunca se enseña el contenido, que puede llevar claves. `Resto.clave` permite varios avisos sobre el mismo archivo.
 - Pestaña Actualizaciones (2.9, `Sources/Novedades.swift` + `VistaNovedades.swift`): App Store con `itunes.apple.com/lookup`, appcast de Sparkle (`SUFeedURL`; sin betas ni versiones que no valen para este macOS) y, si no, la versión de `cask.json`. Solo consulta al pulsar. Las apps sin fuente o que no contestan se enseñan al pie, no se callan.
+- Resumen (3.0, `Sources/VistaResumen.swift`, `Store.revisarTodo`): no borra nada; cada tarjeta lleva a su pestaña.
+- Duplicados (3.0, `Sources/Duplicados.swift`, tercera vista de Espacio): archivos de 1 MB o más con el mismo SHA-256. No entra en fototecas, paquetes, `node_modules`, ocultos ni nube. Siempre queda una copia sin marcar (`mejor`: la que no parece copia, fuera de Descargas, la más antigua). Los clones de APFS se detectan (`ATTR_CMNEXT_CLONEID`) y no se cuentan como espacio liberable. Justo antes de borrar, `separar` comprueba que nada haya cambiado.
 - Registro en `~/Library/Logs/Sweeep.log`.
 
 ## Historial
 
+- 3.0: pestaña **Resumen** («Revisar todo»: lanza Limpieza, Huérfanos, Arranque y Actualizaciones a la vez y suma lo liberable) y **Duplicados** dentro de Espacio, comparados por contenido.
 - 2.9: pestaña **Actualizaciones**: qué apps tienen una versión nueva según la App Store, su autor (Sparkle) o Homebrew. Solo avisa.
 - 2.8: Limpieza más completa (cachés internas de apps Electron, Homebrew y herramientas de desarrollo, Claude Code y otras apps de IA, descargas a medias, instaladores también en Escritorio e iCloud Drive), menú **Reparar** (Abrir con, iconos, Vista rápida, Spotlight) y aviso en Huérfanos de apps borradas que siguen en la configuración de la terminal o de MCP.
 - 2.7: pestaña **Espacio**: carpetas ordenadas por tamaño con barras y archivos grandes (≥ 50 MB), con filtro por antigüedad. Nada marcado; todo a la Papelera. Carpetas del sistema, contenedores, fototecas, llaveros y configuración, con candado. Los iconos se cargan por detrás: la ventana se quedaba parada mientras macOS los preparaba. Calcular tamaños va en su propia cola y ya no hace esperar a búsquedas ni borrados. La barra inferior tiene versión corta y no se parte en ventanas estrechas.
@@ -120,6 +123,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 
 ## Pendiente de comprobar en el Mac
 
+- 3.0: Resumen y Duplicados con los archivos reales del usuario.
 - 2.9: falsos avisos en Actualizaciones (versiones que Homebrew escribe de otra forma).
 - 2.8: reparar iconos y Spotlight (piden contraseña; en GitHub solo se probaron las órdenes, sin el diálogo). Que Limpieza no proponga nada que se eche en falta.
 - 2.7: Espacio en el Mac del usuario: tiempo de «Tu carpeta» y «Todo el Mac», y que nada delicado se pueda marcar.
@@ -155,6 +159,10 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 - El usuario no quiso los atajos ⌘1 a ⌘6 para las pestañas (23/12).
 
 - No se tocan a propósito: extensiones instaladas desde la tienda del navegador (se quitan en el navegador), Documentos/Escritorio, ~/Library/CloudStorage (archivos del usuario), llavero.
+
+- Descartadas tras comparar con CleanMyMac, OnyX, DaisyDisk, GrandPerspective, Stats, Mole y MacCleaner Pro (23/12): liberar RAM, reparar permisos, quitar idiomas o código Intel, trituradora, vaciar papeleras, antivirus, monitor en la barra de menús, limpiar nube, correo o pestañas y ajustes ocultos. Se copian ideas, no código (Mole es GPL; Pearcleaner lleva Commons Clause).
+
+- Pruebas en un Mac de GitHub con capturas: rama `claude/project-thread-72t0vx`, carpeta `prueba/`.
 
 - Descartadas de momento (20/12): vigilar la Papelera, exportar informe («Copiar lista» hecho en la 2.3), comando de terminal `sinrastro` (solo si lo pide para BetterTouchTool/Atajos).
 

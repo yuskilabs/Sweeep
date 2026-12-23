@@ -4,7 +4,7 @@
 
 > Antes se llamaba **SinRastro**. La 2.0 trae sola tus ajustes, exclusiones e historial. Como el identificador es nuevo, hay que volver a dar el **Acceso total al disco** y activar el menú del Finder en Ajustes. Después puedes borrar SinRastro con el propio Sweeep, que también encuentra sus restos.
 
-Desinstalador sencillo para macOS. Borra una app y **todos** sus restos: contenedores, grupos de apps, agentes y servicios de arranque, preferencias, cachés, recibos de instalación y demás. También encuentra restos de apps que ya borraste.
+Desinstalador y limpiador sencillo para macOS. Borra una app y **todos** sus restos: contenedores, grupos de apps, agentes y servicios de arranque, preferencias, cachés, recibos de instalación y demás. También encuentra restos de apps que ya borraste.
 
 ## Qué hace
 
@@ -33,6 +33,8 @@ Desinstalador sencillo para macOS. Borra una app y **todos** sus restos: contene
 - **Reparar**: rehace la lista de «Abrir con», los iconos, la Vista rápida o el índice de Spotlight.
 - **Avisa si una app borrada sigue en tu configuración** de la terminal o de los servidores MCP, con el número de línea.
 - **Pestaña Actualizaciones**: qué apps tienen una versión nueva y dónde actualizarlas. Solo avisa, y solo consulta cuando pulsas.
+- **Resumen**: con «Revisar todo» lanza todas las búsquedas de una vez y te dice cuánto puedes liberar. No borra nada por su cuenta.
+- **Archivos duplicados** (en Espacio): los compara por contenido, aunque tengan otro nombre, y siempre conserva uno.
 - **Ficha de seguridad** de cada app: si Apple la ha verificado, quién la firma y qué permisos de privacidad tiene permitidos o denegados, con un clic para cambiarlos en Ajustes.
 - **Carpetas de apps**: además de Aplicaciones, puedes añadir otras carpetas o discos donde guardes apps.
 - **Tamaño real**: la lista se puede ordenar por «Con datos», que suma a la app lo que ocupan sus datos, contenedores y cachés.
