@@ -118,8 +118,13 @@ enum Buscador {
         let h = Huella(app)
         let oh = otras.filter { $0.id != app.id && $0.bundleID.lowercased() != app.bundleID.lowercased() }.map(Huella.init)
         var res: [String: Resto] = [:]
-        func add(_ r: Resto) {
-            if let e = res[r.id], e.confianza >= r.confianza { return }
+        func add(_ nuevo: Resto) {
+            var r = nuevo
+            if let e = res[r.id] {
+                // Que otra fuente (la ficha de Homebrew) esté más segura no quita que lo use otra app.
+                if e.compartido || r.compartido { r.compartido = true; res[r.id]!.compartido = true }
+                if e.confianza >= r.confianza { return }
+            }
             res[r.id] = r
         }
 
@@ -164,7 +169,10 @@ enum Buscador {
         let ajustes = Ajustes.shared
         if ajustes.usarHomebrew { for r in Homebrew.restos(app, oh) { add(r) } }
         if ajustes.mostrarSistema { for r in Sistema.restos(h) { add(r) } }
-        if ajustes.buscarEnRoot { for r in Root.restos(h, oh) { add(r) } }
+        if ajustes.buscarEnRoot {
+            for r in Root.restos(h, oh) { add(r) }
+            if Root.sinPermiso { add(Root.aviso()) }
+        }
 
         return Array(res.values)    // Store junta las de varias apps y llama a terminar()
     }
@@ -306,12 +314,18 @@ enum Buscador {
             .filter { !$0.isEmpty && $0.allSatisfy { $0.isLetter || $0.isNumber || ".-_".contains($0) } }
         guard !seguros.isEmpty else { return [] }
         let lista = seguros.map { "'\($0.lowercased())'" }.joined(separator: ",")
-        let sql = "select distinct service from access where lower(client) in (\(lista));"
+        let sql = "select distinct service, client from access where lower(client) in (\(lista));"
+        var clientes = Set<String>()    // solo los que tienen permisos: tccutil falla con los demás
         func consultar(_ db: String) -> [String] {
             guard fm.fileExists(atPath: db) else { return [] }
-            let (c, out) = ejecutar("/usr/bin/sqlite3", ["-readonly", db, sql])
+            let (c, out) = ejecutar("/usr/bin/sqlite3", ["-readonly", "-separator", "\t", db, sql])
             guard c == 0 else { return [] }
-            return out.split(separator: "\n").map(String.init).filter { !$0.isEmpty }
+            return out.split(separator: "\n").compactMap { l in
+                let p = l.split(separator: "\t").map(String.init)
+                guard p.count == 2 else { return nil }
+                clientes.insert(p[1])
+                return p[0]
+            }
         }
         let usuario = consultar(home + "/Library/Application Support/com.apple.TCC/TCC.db")
         let sistema = consultar("/Library/Application Support/com.apple.TCC/TCC.db")
@@ -325,7 +339,7 @@ enum Buscador {
                       confianza: .seguro, motivo: "Se restablecen con tccutil (macOS volverá a preguntar)")
         r.titulo = "Permisos de privacidad de la app"
         r.detalle = nombres.joined(separator: ", ")
-        r.tcc = seguros
+        r.tcc = clientes.sorted()
         r.requiereAdmin = !sistema.isEmpty
         var res = [r]
         // Aviso aparte de los permisos delicados, con un botón a su panel
@@ -362,6 +376,13 @@ enum Buscador {
             }
         }
         return t
+    }
+
+    /// El disco externo en el que está esa ruta, si ahora no está conectado: lo que apunta a él no está huérfano.
+    static func discoAusente(_ ruta: String) -> String? {
+        let p = ruta.split(separator: "/", maxSplits: 2).map(String.init)
+        guard ruta.hasPrefix("/Volumes/"), p.count == 3, !fm.fileExists(atPath: "/Volumes/" + p[1]) else { return nil }
+        return p[1]
     }
 
     static func requiereAdmin(_ u: URL) -> Bool {

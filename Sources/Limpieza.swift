@@ -153,7 +153,8 @@ enum Limpieza {
             let t = Buscador.tamano(mail)
             if t >= minimo {
                 var r = Resto(url: mail, categoria: .caches, confianza: .seguro,
-                              motivo: "Copias de adjuntos que ya abriste: siguen en el correo")
+                              motivo: "Adjuntos que abriste desde Mail. Si cambiaste alguno, los cambios solo están aquí")
+                r.sinMarcar = true
                 r.titulo = "Mail: adjuntos ya abiertos"
                 r.detalle = Formato.ruta(mail)
                 r.tamano = t
@@ -190,6 +191,39 @@ enum Limpieza {
         String(s.lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.map(Character.init))
     }
 
+    /// Lo que queda del nombre del archivo detrás del de la app, o nil si el nombre de la app no acaba en palabra
+    /// completa: «Diapositivas» no es de «Dia», pero «ZoomInstaller» sí es de «Zoom».
+    static func resto(_ archivo: String, tras app: String) -> String? {
+        var falta = Substring(app)
+        var i = archivo.startIndex
+        var anterior: Character = " "
+        while i < archivo.endIndex, !falta.isEmpty {
+            let c = normalizar(String(archivo[i]))
+            if !c.isEmpty {
+                guard falta.hasPrefix(c) else { return nil }
+                falta = falta.dropFirst(c.count)
+                anterior = archivo[i]
+            }
+            i = archivo.index(after: i)
+        }
+        guard falta.isEmpty else { return nil }
+        if i < archivo.endIndex, archivo[i].isLetter, !(archivo[i].isUppercase && !anterior.isUppercase) { return nil }
+        return String(archivo[i...])
+    }
+
+    /// Detrás del nombre solo hay versión, procesador o palabras de instalador. Con un nombre corto, que puede
+    /// ser una palabra cualquiera, hace falta además alguna de esas pistas («Dia 3.zip» no basta).
+    static func pareceInstalador(_ resto: String, corto: Bool) -> Bool {
+        let palabras: Set<String> = ["mac", "macos", "osx", "darwin", "arm", "arm64", "aarch64", "x64", "x86", "amd64", "intel", "apple",
+                                     "silicon", "universal", "installer", "install", "setup", "latest", "stable", "release", "beta", "app"]
+        let sinVersion = resto.replacingOccurrences(of: #"(?i)(^|[^a-z0-9])v?\d+([._]\d+)*[a-z]?\d*(?![a-z0-9])"#, with: " ", options: .regularExpression)
+        // «ZoomInstallerFull» → «Installer Full»
+        let separado = sinVersion.replacingOccurrences(of: "([a-z])([A-Z])", with: "$1 $2", options: .regularExpression).lowercased()
+        let l = separado.split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        guard l.allSatisfy({ palabras.contains($0) || $0.allSatisfy(\.isNumber) }) else { return false }
+        return !corto || l.contains(where: palabras.contains) || resto.range(of: #"\d\.\d"#, options: .regularExpression) != nil
+    }
+
     static func instaladores(_ instaladas: [AppInfo]) -> [Resto] {
         let apps = instaladas.map { (normalizar($0.nombreVisible), $0.nombreVisible, $0) }
             .filter { $0.0.count >= 3 }
@@ -201,17 +235,23 @@ enum Limpieza {
             guard instalador || extensionesComprimidas.contains(ext) else { continue }
             if Ajustes.shared.estaExcluido(u.path) { continue }
             let base = normalizar(u.deletingPathExtension().lastPathComponent)
-            let app = apps.first { base.hasPrefix($0.0) }
+            let nombre = u.deletingPathExtension().lastPathComponent
+            let app = apps.first { base.hasPrefix($0.0) && resto(nombre, tras: $0.0) != nil }
+            // «Dia de clase.zip» no tiene pinta de instalador de Dia: se enseña sin marcar.
+            let dudoso = !instalador && app.map { !pareceInstalador(resto(nombre, tras: $0.0) ?? "", corto: $0.0.count < 5) } == true
             if app == nil && !instalador { continue }      // un .zip cualquiera no es asunto nuestro
-            var r = Resto(url: u, categoria: .instaladores, confianza: app != nil ? .seguro : .dudoso,
-                          motivo: app.map { "Instalador de «\($0.1)», que ya está instalada" } ?? "Instalador de una app")
+            var r = Resto(url: u, categoria: .instaladores, confianza: app != nil && !dudoso ? .seguro : .dudoso,
+                          motivo: app.map { dudoso ? "Empieza como «\($0.1)», pero puede ser un archivo tuyo" : "Instalador de «\($0.1)», que ya está instalada" } ?? "Instalador de una app")
             r.tamano = Buscador.tamano(u)
             r.dueno = grupoInstaladores
             if let f = (try? u.resourceValues(forKeys: [.creationDateKey]))?.creationDate {
                 r.detalle = Formato.ruta(u.deletingLastPathComponent()).replacingOccurrences(of: "~/Library/Mobile Documents/com~apple~CloudDocs", with: "iCloud Drive") + " · guardado " + Formato.relativa.localizedString(for: f, relativeTo: Date())
             }
-            if let a = app?.2 { r.icono = a.url.path }
-            else {
+            if let a = app?.2, !dudoso { r.icono = a.url.path }
+            else if dudoso {
+                r.aviso = "Puede ser un archivo tuyo: revísalo antes de quitarlo"
+                r.etiqueta = "Revisar"
+            } else {
                 r.aviso = "No encuentro la app instalada: revisa si todavía lo necesitas"
                 r.etiqueta = "Revisar"
             }

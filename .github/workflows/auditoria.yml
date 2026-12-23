@@ -8,6 +8,16 @@ jobs:
   auditoria:
     runs-on: macos-26-intel
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        que: [correcciones, limpieza, espacio, resumen, novedades]
     steps:
       - uses: actions/checkout@v4
-      - run: bash prueba/auditoria.sh 2>&1
+      - run: LIMITE=420 bash prueba/prueba.sh ${{ matrix.que }} 2>&1
+  compilar:
+    runs-on: macos-26-intel
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash build.sh 2>&1

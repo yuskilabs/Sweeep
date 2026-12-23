@@ -20,10 +20,46 @@ enum Apps {
 
     static func olvidarCarpetas(salvo: [String]) {
         UserDefaults.standard.set(recordadas.filter { salvo.contains($0.key) }, forKey: claveCarpetas)
+        let g = (UserDefaults.standard.dictionary(forKey: claveGrupos) as? [String: [String]]) ?? [:]
+        UserDefaults.standard.set(g.filter { salvo.contains($0.key) }, forKey: claveGrupos)
     }
 
     static func idsNoDisponibles() -> [String] {
         recordadas.filter { !fm.fileExists(atPath: $0.key) }.flatMap(\.value)
+    }
+
+    private static let claveGrupos = "gruposDeCarpetas"
+
+    /// Las apps de esas carpetas desconectadas, con lo poco que se sabe de ellas: al desinstalar otra app del
+    /// mismo fabricante, lo que comparten no debe salir marcado.
+    static func noDisponibles() -> [AppInfo] {
+        func app(_ id: String, team: String?, grupos: [String] = []) -> AppInfo {
+            var a = AppInfo(url: URL(fileURLWithPath: "/no-disponible/\(id).app"), nombre: "", nombreVisible: "", bundleID: id,
+                            version: "", ejecutable: "", nombreBundle: "")
+            a.teamID = team
+            a.grupos = grupos
+            a.completa = true
+            return a
+        }
+        var res = idsNoDisponibles().map { id -> AppInfo in
+            guard let t = Huerfanos.prefijoTeam(id) else { return app(id, team: nil) }
+            return app(String(id.dropFirst(t.count + 1)), team: t)
+        }
+        let grupos = (UserDefaults.standard.dictionary(forKey: claveGrupos) as? [String: [String]]) ?? [:]
+        let g = grupos.filter { !fm.fileExists(atPath: $0.key) }.flatMap(\.value)
+        if !g.isEmpty { res.append(app("", team: nil, grupos: g)) }
+        return res
+    }
+
+    /// Lo que forma parte de macOS (o está en un disco de solo lectura) y Sweeep misma no se analizan ni se tocan.
+    static func motivoIntocable(_ a: AppInfo) -> String? {
+        let ruta = a.url.resolvingSymlinksInPath().path
+        if a.bundleID.lowercased() == "com.yuskilabs.sweeep" { return "Sweeep no se desinstala a sí misma. Ciérrala y arrástrala a la Papelera." }
+        if ruta.hasPrefix("/System/") || (esDelSistema(a.url) && a.bundleID.lowercased().hasPrefix("com.apple.")) {
+            return "«\(a.nombreVisible)» forma parte de macOS: ni la app ni sus datos se tocan."
+        }
+        if esDelSistema(a.url) { return "«\(a.nombreVisible)» está en un disco de solo lectura, como la imagen de un instalador. Elige la que tienes en Aplicaciones." }
+        return nil
     }
 
     /// Lista rápida (solo Info.plist). La firma y los componentes se completan después.
@@ -55,13 +91,19 @@ enum Apps {
         }
         // Recordar lo que hay en cada carpeta añadida que ahora está disponible.
         var memoria = recordadas
+        var grupos = (UserDefaults.standard.dictionary(forKey: claveGrupos) as? [String: [String]]) ?? [:]
         for c in extra where fm.fileExists(atPath: c) {
+            var g = Set<String>()
             memoria[c] = urls.filter { $0.path.hasPrefix(c + "/") }.compactMap { u in
                 guard let id = plist(u)?["CFBundleIdentifier"] as? String else { return nil }
-                return firma(u).team.map { "\($0).\(id)" } ?? id      // con el Team ID también se reconocen sus grupos
+                let f = firma(u)
+                g.formUnion(f.grupos)
+                return f.team.map { "\($0).\(id)" } ?? id      // con el Team ID también se reconocen sus grupos
             }
+            grupos[c] = g.sorted()
         }
         UserDefaults.standard.set(memoria.filter { extra.contains($0.key) }, forKey: claveCarpetas)
+        UserDefaults.standard.set(grupos.filter { extra.contains($0.key) }, forKey: claveGrupos)
         // Copias sueltas en Descargas y Escritorio (solo el primer nivel), solo si ya está instalada en Aplicaciones.
         let ids = Set(res.map { $0.bundleID.lowercased() })
         for base in ["Downloads", "Desktop"].map({ home.appendingPathComponent($0) }) {
@@ -153,14 +195,13 @@ enum Apps {
     /// Añade firma (Team ID y grupos) y los identificadores de sus componentes internos.
     /// Sin el tamaño es mucho más rápida: las búsquedas solo necesitan los identificadores.
     static func completar(_ a: AppInfo, conTamano: Bool) -> AppInfo {
-        if a.completa { return a }
+        if a.completa && (!conTamano || a.tamano != nil) { return a }
         var r = a
-        let f = firma(a.url)
-        r.teamID = f.team
-        r.grupos = f.grupos
-        let i = internos(a.url, bid: a.bundleID)
-        r.idsInternos = i.ids
-        r.etiquetasArranque = i.etiquetas
+        let h = identidad(a)
+        r.teamID = h.team
+        r.grupos = h.grupos
+        r.idsInternos = h.ids
+        r.etiquetasArranque = h.etiquetas
         if conTamano && r.tamano == nil { r.tamano = Buscador.tamano(a.url) }
         r.ultimoUso = Uso.ultimo(a.url)
         r.completa = true
@@ -168,6 +209,21 @@ enum Apps {
     }
 
     static func completar(_ a: AppInfo) -> AppInfo { completar(a, conTamano: true) }
+
+    private typealias Identidad = (team: String?, grupos: [String], ids: [String], etiquetas: [String])
+    private static var identidades: [String: Identidad] = [:]
+    private static let candado = NSLock()
+
+    /// Firma y componentes. Se guardan: cada análisis los necesita de todas las apps para saber qué se comparte.
+    private static func identidad(_ a: AppInfo) -> Identidad {
+        let clave = "\(a.url.path)|\(a.bundleID)|\(a.version)"
+        candado.lock(); let ya = identidades[clave]; candado.unlock()
+        if let ya { return ya }
+        let f = firma(a.url), i = internos(a.url, bid: a.bundleID)
+        let r: Identidad = (f.team, f.grupos, i.ids, i.etiquetas)
+        candado.lock(); identidades[clave] = r; candado.unlock()
+        return r
+    }
 
     /// Lo que ocupan sus datos en la Librería: carpetas con su Bundle ID o su nombre (no los grupos compartidos
     /// con otras apps). Es una estimación rápida para ordenar la lista; el análisis completo encuentra más.

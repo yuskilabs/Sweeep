@@ -25,30 +25,31 @@ enum Admin {
     /// Ejecuta un script bash con privilegios. Devuelve la salida, o el código de error (-128 = cancelado).
     /// Se llama fuera del hilo principal.
     static func ejecutar(_ script: String, motivo: String) -> (salida: String?, error: Int?) {
-        let carpeta = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Sweeep")
-        try? FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
-        let archivo = carpeta.appendingPathComponent("admin-\(UUID().uuidString.prefix(8)).sh")
-        do {
-            try ("#!/bin/bash\n" + script).write(to: archivo, atomically: true, encoding: .utf8)
-            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: archivo.path)
-        } catch {
-            return (nil, -1)
-        }
-        defer { try? FileManager.default.removeItem(at: archivo) }
-
         lock.lock(); defer { lock.unlock() }
-        switch porSesion(archivo.path) {
+        switch porSesion(script) {
         case .ok(let salida): return (salida, nil)
         case .fallo(let codigo): return (nil, codigo)
         case .cancelado: return (nil, -128)
-        case .noDisponible: return porAppleScript(archivo.path, motivo: motivo)
+        case .noDisponible: return porAppleScript(script, motivo: motivo)
         }
+    }
+
+    /// Pide la contraseña sin hacer nada todavía. Devuelve nil si se concede, o el código de error.
+    static func pedirPermiso(motivo: String) -> Int? { ejecutar(":", motivo: motivo).error }
+
+    /// Si se canceló la contraseña, volver a buscar vuelve a pedirla.
+    static func volverAPreguntar() { Root.olvidarNegativa() }
+
+    /// Lo que se escribe en el intérprete de root. El script va por la tubería, nunca a un archivo: otro
+    /// programa del usuario podría cambiarlo antes de que se ejecute.
+    static func orden(_ script: String) -> String {
+        "( eval \(q(script)) ) 2>&1 </dev/null; c=$?; printf '\\n\(marcaFin)%d\\n' \"$c\"\n"
     }
 
     private enum Resultado { case ok(String), fallo(Int), cancelado, noDisponible }
 
     /// Usa (o abre) el intérprete de root de la sesión.
-    private static func porSesion(_ ruta: String) -> Resultado {
+    private static func porSesion(_ script: String) -> Resultado {
         for intento in 0..<2 {
             if tuberia == nil {
                 switch abrirSesion() {
@@ -59,8 +60,7 @@ enum Admin {
             }
             guard let f = tuberia else { return .noDisponible }
             let fd = fileno(f)
-            let orden = "/bin/bash \(q(ruta)) 2>&1 </dev/null; c=$?; printf '\\n\(marcaFin)%d\\n' \"$c\"\n"
-            if !escribir(fd, orden) { cerrarSesion(); continue }
+            if !escribir(fd, orden(script)) { cerrarSesion(); continue }
             // Leer hasta la línea con la marca de fin
             var datos = Data()
             var lineas: [String] = []
@@ -173,9 +173,10 @@ enum Admin {
     }
 
     /// Método anterior: AppleScript con contraseña (pide la contraseña cada vez).
-    private static func porAppleScript(_ ruta: String, motivo: String) -> (salida: String?, error: Int?) {
+    private static func porAppleScript(_ script: String, motivo: String) -> (salida: String?, error: Int?) {
+        let texto = script.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
         let fuente = """
-        do shell script "/bin/bash " & quoted form of "\(ruta)" with prompt "\(motivo)" with administrator privileges without altering line endings
+        do shell script "/bin/bash -c " & quoted form of "\(texto)" with prompt "\(motivo)" with administrator privileges without altering line endings
         """
         var salida: String?
         var codigo: Int?
@@ -200,6 +201,7 @@ enum Homebrew {
     struct Ficha {
         let token: String
         let rutas: [String]
+        var siVacias: [String] = []     // «rmdir»: Homebrew solo las quita si están vacías
         var version: String?     // la última publicada; nil si el autor no la numera
         var web: URL?
     }
@@ -209,7 +211,7 @@ enum Homebrew {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Caches/com.yuskilabs.sweeep/cask.json")
     }
     private static let lock = NSLock()
-    private static var indice: [String: Ficha] = [:]     // "spotify.app" → ficha
+    private static var indice: [String: [Ficha]] = [:]     // "spotify.app" → fichas (hay apps distintas con el mismo nombre)
     private static var cargado = false
 
     static var fecha: Date? {
@@ -264,11 +266,18 @@ enum Homebrew {
     private static func indexar() {
         guard let data = try? Data(contentsOf: cache),
               let lista = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return }
-        var nuevo: [String: Ficha] = [:]
+        let nuevo = fichas(lista)
+        lock.lock(); indice = nuevo; cargado = true; lock.unlock()
+        Log.write("homebrew: \(nuevo.count) apps con ficha")
+    }
+
+    static func fichas(_ lista: [[String: Any]]) -> [String: [Ficha]] {
+        var nuevo: [String: [Ficha]] = [:]
         for cask in lista {
             guard let token = cask["token"] as? String, let artefactos = cask["artifacts"] as? [Any] else { continue }
             var apps: [String] = []
             var rutas: [String] = []
+            var vacias: [String] = []
             for a in artefactos {
                 guard let d = a as? [String: Any] else { continue }
                 if let v = d["app"] { apps += textos(v).filter { $0.lowercased().hasSuffix(".app") } }
@@ -276,24 +285,46 @@ enum Homebrew {
                     guard let v = d[clave] as? [Any] else { continue }
                     for e in v {
                         guard let ed = e as? [String: Any] else { continue }
-                        for k in ["trash", "delete", "rmdir"] { if let x = ed[k] { rutas += textos(x) } }
+                        for k in ["trash", "delete"] { if let x = ed[k] { rutas += textos(x) } }
+                        if let x = ed["rmdir"] { vacias += textos(x) }
                     }
                 }
             }
             guard !apps.isEmpty else { continue }
-            var f = Ficha(token: token, rutas: rutas.filter { $0.hasPrefix("/") || $0.hasPrefix("~") })
+            let absoluta: (String) -> Bool = { $0.hasPrefix("/") || $0.hasPrefix("~") }
+            var f = Ficha(token: token, rutas: rutas.filter(absoluta), siVacias: vacias.filter(absoluta))
             // «1.2.3,4567»: detrás de la coma va el número interno.
             if let v = (cask["version"] as? String)?.split(separator: ",").first.map(String.init), v != "latest" { f.version = v }
             f.web = (cask["homepage"] as? String).flatMap(URL.init(string:))
             for app in apps {
                 let k = (app as NSString).lastPathComponent.lowercased()
                 // Las variantes («firefox@beta») comparten nombre con la normal, que es la que vale.
-                if nuevo[k] != nil && token.contains("@") { continue }
-                nuevo[k] = f
+                if token.contains("@") {
+                    if nuevo[k] == nil { nuevo[k] = [f] }
+                } else if nuevo[k]?.contains(where: { $0.token == token }) != true {
+                    nuevo[k] = (nuevo[k] ?? []).filter { !$0.token.contains("@") } + [f]
+                }
             }
         }
-        lock.lock(); indice = nuevo; cargado = true; lock.unlock()
-        Log.write("homebrew: \(nuevo.count) apps con ficha")
+        return nuevo
+    }
+
+    private static func carpetaCask(_ token: String) -> String? {
+        caskrooms.map { $0 + "/" + token }.first {
+            var dir: ObjCBool = false
+            return FileManager.default.fileExists(atPath: $0, isDirectory: &dir) && dir.boolValue
+        }
+    }
+
+    /// Entre varias fichas con el mismo nombre de app, la que se instaló con Homebrew o la que nombra su
+    /// identificador. Si no está claro, ninguna: sería buscar los restos de otra app.
+    static func elegir(_ l: [Ficha], bundleID: String, instalada: (String) -> Bool) -> Ficha? {
+        if l.count < 2 { return l.first }
+        let conCarpeta = l.filter { instalada($0.token) }
+        if conCarpeta.count == 1 { return conCarpeta[0] }
+        let id = bundleID.lowercased()
+        let conID = l.filter { f in !id.isEmpty && f.rutas.contains { Coincidencia.contieneID($0.lowercased(), id) } }
+        return conID.count == 1 ? conID[0] : nil
     }
 
     private static func textos(_ v: Any) -> [String] {
@@ -311,12 +342,10 @@ enum Homebrew {
         if let f = ficha(app) { tokens.append(f.token) }
         let guion = app.nombreVisible.lowercased().replacingOccurrences(of: " ", with: "-")
         tokens += [guion, app.nombre.lowercased().replacingOccurrences(of: " ", with: "-")]
-        for t in tokens where !t.isEmpty && !t.contains("/") {
-            for c in caskrooms {
-                let p = c + "/" + t
-                var dir: ObjCBool = false
-                if FileManager.default.fileExists(atPath: p, isDirectory: &dir), dir.boolValue { return (t, p) }
-            }
+        // Si el nombre deducido es el de la ficha de otra app, esa carpeta no es suya.
+        let otras = Set(fichas(de: app).map(\.token)).subtracting(tokens.prefix(ficha(app) == nil ? 0 : 1))
+        for t in tokens where !t.isEmpty && !t.contains("/") && !otras.contains(t) {
+            if let p = carpetaCask(t) { return (t, p) }
         }
         return nil
     }
@@ -332,8 +361,17 @@ enum Homebrew {
     }
 
     static func ficha(_ app: AppInfo) -> Ficha? {
+        elegir(fichas(de: app), bundleID: app.bundleID) { carpetaCask($0) != nil }
+    }
+
+    private static func fichas(de app: AppInfo) -> [Ficha] {
         lock.lock(); defer { lock.unlock() }
-        return indice[app.url.lastPathComponent.lowercased()]
+        return indice[app.url.lastPathComponent.lowercased()] ?? []
+    }
+
+    private static func vacia(_ ruta: String) -> Bool {
+        guard let l = try? FileManager.default.contentsOfDirectory(atPath: ruta) else { return false }
+        return !l.contains { $0 != ".DS_Store" && $0 != ".localized" }
     }
 
     static func expandir(_ p: String) -> [String] {
@@ -368,8 +406,9 @@ enum Homebrew {
         guard let f = ficha(app) else { return [] }
         let prohibidas = ["/System/", "/bin/", "/sbin/", "/usr/bin/", "/usr/sbin/", "/usr/lib/"]
         var res: [Resto] = []
-        for patron in f.rutas {
+        for (patron, soloVacia) in f.rutas.map({ ($0, false) }) + f.siVacias.map({ ($0, true) }) {
             for ruta in expandir(patron) {
+                if soloVacia && !vacia(ruta) { continue }
                 let u = URL(fileURLWithPath: ruta).standardizedFileURL
                 let p = u.path
                 if p == app.url.path || prohibidas.contains(where: { p.hasPrefix($0) }) { continue }
@@ -378,7 +417,10 @@ enum Homebrew {
                 let cat = categoria(p)
                 var r = Resto(url: u, categoria: cat, confianza: .seguro, motivo: "Ficha de Homebrew «\(f.token)»")
                 // ¿Lo usa también otra app instalada?
-                if oh.contains(where: { (Coincidencia.evaluar(u.lastPathComponent, $0, informes: false)?.confianza ?? .dudoso) >= .probable }) {
+                if oh.contains(where: { h in
+                    guard let m = Coincidencia.evaluar(u.lastPathComponent, h, informes: false) else { return false }
+                    return m.confianza >= .probable || m.tipo == .empresa
+                }) {
                     r.compartido = true
                 }
                 if cat == .arranque && u.pathExtension.lowercased() == "plist" {
@@ -406,18 +448,41 @@ enum Root {
     private static var listado: [(ruta: String, kb: Int64)]?
     private static let lock = NSLock()
 
-    static func reiniciar() { lock.lock(); listado = nil; lock.unlock() }
+    static func reiniciar() { lock.lock(); listado = nil; negada = false; lock.unlock() }
+
+    /// No se dio la contraseña: no se vuelve a pedir hasta que el usuario busque otra vez, pero se avisa.
+    private static var negada = false
+    static var sinPermiso: Bool { lock.lock(); defer { lock.unlock() }; return negada }
+    static func olvidarNegativa() { lock.lock(); negada = false; lock.unlock() }
+
+    static func aviso() -> Resto {
+        var r = Resto(url: URL(fileURLWithPath: "/root-sin-permiso"), categoria: .sistema, confianza: .seguro,
+                      motivo: "No diste la contraseña. Pulsa ⌘R para volver a intentarlo")
+        r.titulo = "No se ha mirado en la Librería de root"
+        r.detalle = "Puede haber restos ahí"
+        r.soloInfo = true
+        r.aviso = "Faltan resultados"
+        r.dueno = "librería de root"
+        return r
+    }
 
     /// Lista la Librería de root (pide la contraseña la primera vez de cada sesión).
     static func entradas() -> [(ruta: String, kb: Int64)] {
         lock.lock()
         if let l = listado { lock.unlock(); return l }
+        if negada { lock.unlock(); return [] }
         lock.unlock()
         var s = ""
         for (c, _) in carpetas {
             s += "d=\(Admin.q(c)); [ -d \"$d\" ] && for f in \"$d\"/* \"$d\"/.[!.]*; do [ -e \"$f\" ] || continue; printf '%s\\t%s\\n' \"$(/usr/bin/du -sk \"$f\" 2>/dev/null | /usr/bin/cut -f1)\" \"$f\"; done\n"
         }
-        let (salida, _) = Admin.ejecutar(s, motivo: "Sweeep necesita tu contraseña para buscar restos en la Librería de root.")
+        // «:» al final: que falte una de las carpetas no es un error.
+        let (salida, error) = Admin.ejecutar(s + ":\n", motivo: "Sweeep necesita tu contraseña para buscar restos en la Librería de root.")
+        if let error {
+            Log.write("root: no se pudo mirar (\(error))")
+            lock.lock(); negada = true; lock.unlock()
+            return []
+        }
         var res: [(String, Int64)] = []
         for linea in (salida ?? "").split(whereSeparator: { $0 == "\n" || $0 == "\r" }) {
             let p = linea.split(separator: "\t", maxSplits: 1).map(String.init)
@@ -531,10 +596,11 @@ enum Dock {
         let antes = lista.count
         lista.removeAll { tile in
             guard let td = tile["tile-data"] as? [String: Any] else { return false }
-            if let b = td["bundle-identifier"] as? String, ids.contains(b.lowercased()) { return true }
-            if let fd = td["file-data"] as? [String: Any], let s = fd["_CFURLString"] as? String,
-               let u = URL(string: s), rutas.contains(u.standardizedFileURL.path.lowercased()) { return true }
-            return false
+            if let fd = td["file-data"] as? [String: Any], let s = fd["_CFURLString"] as? String, let u = URL(string: s) {
+                if rutas.contains(u.standardizedFileURL.path.lowercased()) { return true }
+                if FileManager.default.fileExists(atPath: u.path) { return false }     // es el icono de otra copia
+            }
+            return (td["bundle-identifier"] as? String).map { ids.contains($0.lowercased()) } ?? false
         }
         guard lista.count != antes else { return false }
         CFPreferencesSetAppValue("persistent-apps" as CFString, lista as CFArray, dominio)
@@ -557,7 +623,8 @@ enum Uso {
 // MARK: - Ítems de inicio («Abrir al iniciar sesión»)
 
 enum ItemsInicio {
-    static func listar() -> [(nombre: String, ruta: String)] {
+    /// nil si macOS no deja preguntar a Eventos del Sistema (permiso de Automatización).
+    static func listar() -> [(nombre: String, ruta: String)]? {
         let script = """
         set out to ""
         tell application "System Events"
@@ -566,21 +633,46 @@ enum ItemsInicio {
                 try
                     set p to path of li
                 end try
+                if p is missing value then set p to ""
                 set out to out & (name of li) & tab & p & linefeed
             end repeat
         end tell
         return out
         """
         let (c, out) = Buscador.ejecutar("/usr/bin/osascript", ["-e", script])
-        guard c == 0 else { return [] }
+        guard c == 0 else { return nil }
         return out.split(separator: "\n").compactMap { l in
             let p = l.split(separator: "\t", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
             return p.count == 2 && !p[0].isEmpty ? (p[0], p[1]) : nil
         }
     }
 
-    static func borrar(_ nombre: String) -> Bool {
-        let n = nombre.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
-        return Buscador.ejecutar("/usr/bin/osascript", ["-e", "tell application \"System Events\" to delete login item \"\(n)\""]).0 == 0
+    /// Quita el que tiene ese nombre y esa ruta: puede haber otro con el mismo nombre.
+    static func borrar(_ nombre: String, ruta: String) -> Bool {
+        let script = """
+        on run {n, r}
+            tell application "System Events"
+                repeat with i from (count login items) to 1 by -1
+                    if name of login item i is n then
+                        set p to ""
+                        try
+                            set p to path of login item i
+                        end try
+                        if p is missing value then set p to ""
+                        if p is r then
+                            delete login item i
+                            return "OK"
+                        end if
+                    end if
+                end repeat
+            end tell
+            return "NO"
+        end run
+        """
+        let (c, out) = Buscador.ejecutar("/usr/bin/osascript", ["-e", script, nombre, ruta])
+        return c == 0 && out.hasPrefix("OK")
     }
+
+    static let sinPermiso = "macOS no deja ver los ítems de inicio: permite a Sweeep controlar «Eventos del Sistema» en Ajustes › Privacidad y seguridad › Automatización"
+    static let ajustesPermiso = "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation"
 }
