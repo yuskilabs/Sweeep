@@ -14,6 +14,14 @@ let ap = x("""
 ok(LectorAppcast.ultima(ap)?.visible == "1.2", "appcast: sin betas, ni Windows, ni macOS futuros")
 ok(LectorAppcast.ultima("no soy xml".data(using: .utf8)!) == nil, "respuesta que no es un appcast")
 ok(!Novedades.hayNueva("7.0.1", visible: "7.0", interna: "7.0.1") && Novedades.hayNueva("7.0.2", visible: "7.0", interna: "7.0.1") && !Novedades.hayNueva("abc", visible: "1", interna: ""), "Homebrew con número interno")
+// Iconos: el mapa de bits sale igual que el original (rojo arriba, azul abajo), dibujado fuera del hilo principal
+let doble = NSImage(size: NSSize(width: 64, height: 64), flipped: false) { r in
+    NSColor.red.setFill(); NSRect(x: 0, y: 32, width: 64, height: 32).fill(); NSColor.blue.setFill(); NSRect(x: 0, y: 0, width: 64, height: 32).fill(); return true
+}
+var dib: NSImage?; let sem = DispatchSemaphore(value: 0); DispatchQueue.global().async { dib = Iconos.dibujar(doble); sem.signal() }; sem.wait()
+let rep = dib!.representations[0] as! NSBitmapImageRep
+let ar = rep.colorAt(x: 64, y: 10)!, ab = rep.colorAt(x: 64, y: 118)!
+ok(dib!.size.width == 64 && rep.pixelsWide == 128 && ar.redComponent > 0.8 && ar.blueComponent < 0.4 && ab.blueComponent > 0.8 && ab.redComponent < 0.4, "icono dibujado: \(ar) \(ab)")
 // Apps de mentira con fuentes de verdad
 func app(_ n: String, _ id: String, _ v: String, _ feed: String? = nil, mas: Bool = false) {
     let c = "/Applications/\(n).app/Contents"; try! FileManager.default.createDirectory(atPath: c + "/MacOS", withIntermediateDirectories: true)

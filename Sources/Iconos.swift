@@ -42,8 +42,9 @@ final class Iconos: ObservableObject {
     }
 
     /// Lo dibuja ya en un mapa de bits, porque NSImage deja ese trabajo para cuando se enseña.
-    private static func preparar(_ ruta: String) -> NSImage {
-        let original = NSWorkspace.shared.icon(forFile: ruta)
+    private static func preparar(_ ruta: String) -> NSImage { dibujar(NSWorkspace.shared.icon(forFile: ruta)) }
+
+    static func dibujar(_ original: NSImage) -> NSImage {
         guard let r = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: lado, pixelsHigh: lado, bitsPerSample: 8, samplesPerPixel: 4,
                                        hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
               let g = NSGraphicsContext(bitmapImageRep: r) else { return original }
