@@ -1,0 +1,13 @@
+name: Auditoria
+on:
+  push:
+    branches: [claude/project-thread-724u2v]
+permissions:
+  contents: read
+jobs:
+  auditoria:
+    runs-on: macos-26-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash prueba/auditoria.sh 2>&1
