@@ -145,7 +145,7 @@ struct VistaResumen: View {
     }
 }
 
-/// Botón redondo. Mientras busca, un tramo del anillo da vueltas.
+/// Botón redondo con el degradado de la marca. Mientras busca, un arco da vueltas a su alrededor.
 struct BotonRevisar: View {
     @EnvironmentObject var store: Store
     let revisando: Bool
@@ -154,18 +154,19 @@ struct BotonRevisar: View {
 
     var body: some View {
         Button(action: accion) {
-            ZStack {
-                Circle().fill(Color.turquesa.opacity(0.10))
-                if revisando { AnilloGirando() } else { Circle().strokeBorder(Color.turquesa, lineWidth: 4) }
-                Text(revisando ? "Revisando…" : store.revisado ? "Revisar\nde nuevo" : "Revisar")
-                    .font(.headline).multilineTextAlignment(.center)
+            VStack(spacing: 7) {
+                Image(systemName: revisando ? "magnifyingglass" : store.revisado ? "arrow.clockwise" : "sparkles")
+                    .font(.system(size: 27, weight: .medium))
+                    .frame(height: 30)
+                Text(revisando ? "Revisando" : store.revisado ? "Repetir" : "Revisar")
+                    .font(.system(size: 15, weight: .semibold, design: .rounded))
             }
-            .frame(width: 122, height: 122)
-            .contentShape(Circle())
+            .foregroundColor(.white)
+            .frame(width: 112, height: 112)
         }
-        .buttonStyle(EstiloRedondo())
+        .buttonStyle(EstiloRedondo(girando: revisando))
         .disabled(desactivado || revisando)
-        .help("Lanza todas las búsquedas. No borra nada.")
+        .help(store.revisado ? "Vuelve a lanzar todas las búsquedas. No borra nada." : "Lanza todas las búsquedas. No borra nada.")
     }
 }
 
@@ -174,30 +175,40 @@ struct AnilloGirando: View {
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: quieto)) { t in
-            ZStack {
-                Circle().strokeBorder(Color.turquesa.opacity(0.18), lineWidth: 4)
-                Circle().inset(by: 2).trim(from: 0, to: 0.28)
-                    .stroke(AngularGradient(colors: [.marcaAzulOscuro, .marcaAzul, .marcaTurquesa], center: .center, startAngle: .zero, endAngle: .degrees(100)),
-                            style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                    .rotationEffect(.degrees(quieto ? 0 : t.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.4) / 1.4 * 360))
-            }
+            Circle().trim(from: 0, to: 0.3)
+                .stroke(AngularGradient(colors: [.marcaAzul.opacity(0), .marcaAzul, .marcaTurquesa], center: .center, startAngle: .zero, endAngle: .degrees(108)),
+                        style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                .rotationEffect(.degrees(quieto ? 0 : t.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.4) / 1.4 * 360))
         }
     }
 }
 
 struct EstiloRedondo: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { Cuerpo(c: configuration) }
+    let girando: Bool
+    func makeBody(configuration: Configuration) -> some View { Cuerpo(c: configuration, girando: girando) }
 
     struct Cuerpo: View {
         let c: ButtonStyle.Configuration
+        let girando: Bool
         @StateObject private var raton = Raton()
         @Environment(\.isEnabled) var activo
         @Environment(\.accessibilityReduceMotion) var quieto
 
         var body: some View {
+            let encima = raton.encima && activo
             c.label
-                .background(Circle().fill(Color.turquesa.opacity(raton.encima && activo ? 0.14 : 0)))
-                .scaleEffect(quieto ? 1 : c.isPressed ? 0.96 : raton.encima && activo ? 1.03 : 1)
+                .background(
+                    Circle()
+                        .fill(LinearGradient(stops: [.init(color: .marcaAzulOscuro, location: 0), .init(color: .marcaAzul, location: 0.72), .init(color: .marcaTurquesa, location: 1)],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .overlay(Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
+                        .brightness(c.isPressed ? -0.06 : encima ? 0.05 : 0)
+                        .shadow(color: .marcaAzul.opacity(encima ? 0.50 : 0.32), radius: encima ? 16 : 11, y: 5)
+                )
+                .scaleEffect(quieto ? 1 : c.isPressed ? 0.96 : encima ? 1.03 : 1)
+                .padding(9)
+                .overlay { if girando { AnilloGirando().padding(2) } }
+                .contentShape(Circle())
                 .animation(.easeOut(duration: 0.18), value: raton.encima)
                 .animation(.easeOut(duration: 0.12), value: c.isPressed)
                 .onHover { raton.encima = $0 }

@@ -1,6 +1,6 @@
 # Sweeep: estado del proyecto
 
-Última actualización: 24/12/2026 · versión: **4.0**
+Última actualización: 24/12/2026 · versión: **4.0.1**
 
 ## Qué es
 
@@ -111,6 +111,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 
 ## Historial
 
+- 4.0.1: botón «Revisar» rehecho (al usuario le parecía feo el aro plano): relleno con el degradado de la marca, icono y texto en blanco, sombra suave y arco girando mientras busca.
 - 4.0: **rediseño** aprobado por el usuario con una maqueta: menú lateral por grupos con números, Resumen como pantalla de inicio (lo que se puede liberar, disco por colores y tarjetas), aviso de versión nueva con lo que trae, Ajustes por secciones con Permisos y el mismo estilo en todas las pestañas. No cambia cómo se busca ni cómo se borra.
 - 3.2: **copias de seguridad** de los ajustes y datos de una app: «Guardar copia…» en su ficha, «Restaurar una copia…» en el menú Acciones y en la pantalla inicial (o doble clic en el archivo), y «Guardar antes una copia…» al desinstalar o restablecer.
 - 3.1: 27 correcciones de una auditoría de todo el código. Graves: (1) una app abierta desde el menú del Finder con Sweeep cerrado se comparaba con una lista vacía y marcaba lo que comparte con otras; (2) las carpetas `rmdir` de las fichas de Homebrew («Google» entera) se movían con lo de dentro. Medios: apps de macOS y Sweeep protegidas también al arrastrarlas; instaladores por palabra completa; cancelar la contraseña ya no deja la app sin sus datos; cerrar Sweeep a mitad de un borrado espera a terminar y guarda el Historial; permisos antes de mover la app; apps de discos desconectados; aviso de iCloud en Espacio, Duplicados e instaladores; adjuntos de Mail sin marcar; agentes sin ruta absoluta (`python3 guion.py`); la confirmación separa lo que no se puede devolver. Leves: Historial con número de archivo (`inodos`), atómico y con copia del ilegible; discos desconectados en Huérfanos y Arranque; script de administrador sin archivo; fichas de Homebrew con el mismo nombre de app (`Homebrew.elegir`); copias repetidas en el Dock y al cerrar; ítems de inicio por nombre y ruta; llavero sin cuenta; Espacio sale de la carpeta movida; dueño de los agentes por identificador completo; avisos cuando falta la contraseña o el permiso de Automatización; rutas en el Historial de Limpieza; textos del filtro y de Limpieza; ⌘R mientras se leen las apps.

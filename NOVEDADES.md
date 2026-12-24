@@ -2,6 +2,9 @@
 
 Lo lee la app para enseñar «Qué hay de nuevo». Cada versión lleva su apartado (`## 4.0`) y una línea por cambio.
 
+## 4.0.1
+- El botón «Revisar» de Resumen tiene un diseño nuevo.
+
 ## 4.0
 - **Diseño nuevo**: menú lateral por grupos, con iconos y el número de cada sección, y el mismo estilo en todas las pestañas.
 - **Resumen es la pantalla de inicio**: cuánto puedes liberar, cómo se reparte el disco y una tarjeta por sección.
