@@ -187,14 +187,13 @@ enum Copias {
         enc.dateEncodingStrategy = .iso8601
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
         try enc.encode(man).write(to: temporal.appendingPathComponent(nombreManifiesto))
-        let lista = temporal.appendingPathComponent("lista"), fuera = temporal.appendingPathComponent("fuera")
-        try Data((entran.map(\.ruta).joined(separator: "\0") + "\0").utf8).write(to: lista)
+        let fuera = temporal.appendingPathComponent("fuera")
         try Data((excluidos.map { "^" + escapar($0) }.joined(separator: "\n") + "\n").utf8).write(to: fuera)
 
         guard fm.createFile(atPath: parcial.path, contents: nil, attributes: [.posixPermissions: 0o600]) else {
             throw Fallo("No se puede escribir en esa carpeta. Elige otra.")
         }
-        try tar(["-czf", parcial.path, "-X", fuera.path, "--null", "-T", lista.path, "-C", temporal.path, nombreManifiesto, "-C", home],
+        try tar(["-czf", parcial.path, "-X", fuera.path, "-C", temporal.path, nombreManifiesto, "-C", home] + entran.map(\.ruta),
                 en: temporal, control: control) {
             avance("Guardando… \(Formato.tamano(tamano(parcial.path))) escritos")
         }
