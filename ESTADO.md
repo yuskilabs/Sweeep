@@ -1,13 +1,13 @@
 # Sweeep: estado del proyecto
 
-Última actualización: 24/12/2026 · versión: **4.0.2**
+Última actualización: 24/12/2026 · versión: **4.0.3**
 
 ## Qué es
 
 Desinstalador para macOS de Alejandro (marca **yuskilabs**), al estilo de AppCleaner/Pearcleaner pero más completo en la detección. Swift + SwiftUI, sin Xcode, compilado en GitHub Actions. Todo va a la Papelera. No se queda en segundo plano ni vigila la Papelera.
 
 - Repositorio: `yuskilabs/Sweeep` (público). Identificador: `com.yuskilabs.sweeep`. Extensión del Finder: `com.yuskilabs.sweeep.finder`. Enlaces `sweeep://`.
-- Hasta la 1.6 la app tenía otro nombre e identificador. `Sources/Migracion.swift` trae una vez sus ajustes, exclusiones e historial. El usuario no quiere ver el nombre antiguo en la documentación (24/12).
+- Hasta la 1.6 la app tenía otro nombre e identificador. El usuario no quiere que el nombre antiguo salga en ningún sitio (24/12); la migración de ajustes se quitó en la 4.0.3.
 - Mac del usuario: Apple Silicon, **macOS 27.3**.
 - Interfaz en español.
 
@@ -46,7 +46,6 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 - `Sources/Vistas.swift`: ficha de la app, listas de restos y las pestañas Huérfanos, Limpieza, Historial, Arranque y Extensiones.
 - `FinderExt/`: extensión Finder Sync (menú contextual).
 - `assets/draw_icon.py`: genera icono, remolino (`Logo.png`), logo con nombre claro/oscuro, iconos del menú del Finder y banner (Python + cairo). Fuente de la marca: Baloo 2 Medium (`assets/fonts/Baloo2-Medium.ttf`, licencia OFL), solo para generar las imágenes. Las «eee» son un trazo enlazado dibujado con curvas (`eee()`), con degradado. En la app la marca va como imagen (`SweeepClaro/Oscuro.png`).
-- `Sources/Migracion.swift`: migración única desde el nombre antiguo.
 
 ## Decisiones y preferencias del usuario
 
@@ -111,6 +110,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 
 ## Historial
 
+- 4.0.3: quitada la migración de ajustes e historial de la app anterior a la 2.0, a petición del usuario. Los que ya se trajeron son propios de Sweeep y no cambian.
 - 4.0.2: el botón «Revisar» es el remolino sobre un disco claro, como el icono de la app, y gira mientras busca. Lo eligió el usuario entre cinco dibujos.
 - 4.0.1: botón «Revisar» rehecho (al usuario le parecía feo el aro plano): relleno con el degradado de la marca, icono y texto en blanco, sombra suave y arco girando mientras busca.
 - 4.0: **rediseño** aprobado por el usuario con una maqueta: menú lateral por grupos con números, Resumen como pantalla de inicio (lo que se puede liberar, disco por colores y tarjetas), aviso de versión nueva con lo que trae, Ajustes por secciones con Permisos y el mismo estilo en todas las pestañas. No cambia cómo se busca ni cómo se borra.

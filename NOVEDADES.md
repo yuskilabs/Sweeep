@@ -2,6 +2,9 @@
 
 Lo lee la app para enseñar «Qué hay de nuevo». Cada versión lleva su apartado (`## 4.0`) y una línea por cambio.
 
+## 4.0.3
+- Limpieza interna: fuera el código que traía los ajustes de la app anterior a la 2.0.
+
 ## 4.0.2
 - El botón «Revisar» es ahora el remolino de Sweeep, y gira mientras busca.
 

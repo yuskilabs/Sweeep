@@ -106,7 +106,6 @@ final class Store: ObservableObject {
     }
 
     init() {
-        Migracion.desdeSinRastro()
         cargarHistorial()
         comprobarAcceso()
         cargarApps()
