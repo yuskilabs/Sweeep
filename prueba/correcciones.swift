@@ -65,6 +65,7 @@ arrancar {
     ok(fm.fileExists(atPath: prot) && fm.fileExists(atPath: datos) && pedidas == 1, "5 cancelar no toca los datos: \(s.mensaje?.texto ?? "-")"); s.mensaje = nil
     // … y si se da, todo a la Papelera
     Admin.simulado = { g in let (c, o) = sh("sudo /bin/bash", entrada: Admin.orden(g)); let l = o.components(separatedBy: "\n__SWEEEP_FIN__:"); return c == 0 && l.last?.trimmingCharacters(in: .whitespacesAndNewlines) == "0" ? (l[0], nil) : (nil, 1) }
+    await esperar(60) { !s.analizando }
     s.pedirConfirmacion(.apps); s.confirmando = false; for i in s.restos.indices where s.restos[i].categoria == .app { s.restos[i].requiereAdmin = true }
     s.borrarConfirmado(); await esperar(60) { !s.borrando }
     print("  ", s.mensaje?.texto ?? "-"); s.mensaje = nil

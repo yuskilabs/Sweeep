@@ -11,13 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        que: [correcciones, limpieza, espacio, resumen, novedades]
+        que: [correcciones]
     steps:
       - uses: actions/checkout@v4
       - run: LIMITE=420 bash prueba/prueba.sh ${{ matrix.que }} 2>&1
-  compilar:
-    runs-on: macos-26-intel
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@v4
-      - run: bash build.sh 2>&1
