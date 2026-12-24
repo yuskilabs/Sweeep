@@ -1090,7 +1090,7 @@ struct FilaHistorial: View {
                     Text(Formato.fecha.string(from: e.fecha)).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Text("\(e.elementos.count) elementos · \(Formato.tamano(e.bytes))")
+                Text("\(e.elementos.count) \(e.elementos.count == 1 ? "elemento" : "elementos") · \(Formato.tamano(e.bytes))")
                     .monospacedDigit().foregroundStyle(.secondary)
                 if e.restaurado == true {
                     Label("Devuelto", systemImage: "checkmark.circle.fill")
