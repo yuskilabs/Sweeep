@@ -123,9 +123,10 @@ arrancar {
     if li != nil {
         for d in ["/Applications", casa + "/Applications"] { print("  ", Buscador.ejecutar("/usr/bin/osascript", ["-e", "tell application \"System Events\" to make login item at end with properties {path:\"\(d)/Doble.app\", hidden:false}"])) }
         let antes19 = ItemsInicio.listar() ?? []; print("  ", antes19)
+        ok(!ItemsInicio.borrar("Doble", ruta: "/otra"), "19 con el mismo nombre y otra ruta, no lo toca")
         let t1 = Date(); defer { print("   tiempo", Date().timeIntervalSince(t1)) }
-        let bien = ItemsInicio.borrar("Doble", ruta: casa + "/Applications/Doble.app"), quedan = ItemsInicio.listar() ?? []
-        print("  ", bien, quedan); if antes19.isEmpty { print("   sin comprobar: este Mac no registra ítems de inicio") } else { ok(bien && quedan.contains { $0.ruta == "/Applications/Doble.app" } && !quedan.contains { $0.ruta.hasPrefix(casa) }, "19 quita el ítem de su ruta") }
+        let bien = ItemsInicio.borrar("Doble", ruta: antes19.first?.ruta ?? "-"), quedan = ItemsInicio.listar() ?? []
+        print("  ", bien, quedan); if antes19.isEmpty { print("   sin comprobar: este Mac no registra ítems de inicio") } else { ok(bien && quedan.count == antes19.count - 1 && !quedan.contains { $0.ruta == antes19[0].ruta }, "19 quita el ítem de su ruta") }
         ok(!ItemsInicio.borrar("Doble", ruta: "/otra"), "19 si la ruta no coincide, no quita")
     }
     // 20

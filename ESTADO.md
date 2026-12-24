@@ -129,7 +129,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 
 ## Pendiente de comprobar en el Mac
 
-- 3.1: con la contraseña de verdad (en GitHub se simula): cancelar al desinstalar una app del sistema y Librería de root. Desinstalar desde el menú del Finder con Sweeep cerrado. Quitar un ítem de inicio desde Arranque (los Mac de GitHub no los registran).
+- 3.1: con la contraseña de verdad (en GitHub se simula): cancelar al desinstalar una app del sistema y Librería de root. Desinstalar desde el menú del Finder con Sweeep cerrado.
 - 3.0: Resumen y Duplicados con los archivos reales del usuario.
 - 2.9: falsos avisos en Actualizaciones (versiones que Homebrew escribe de otra forma).
 - 2.8: reparar iconos y Spotlight (piden contraseña; en GitHub solo se probaron las órdenes, sin el diálogo). Que Limpieza no proponga nada que se eche en falta.
