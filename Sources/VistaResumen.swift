@@ -145,7 +145,7 @@ struct VistaResumen: View {
     }
 }
 
-/// Botón redondo con el degradado de la marca. Mientras busca, un arco da vueltas a su alrededor.
+/// El remolino de la marca sobre un disco claro, como el icono de la app. Mientras busca, da vueltas.
 struct BotonRevisar: View {
     @EnvironmentObject var store: Store
     let revisando: Bool
@@ -154,36 +154,46 @@ struct BotonRevisar: View {
 
     var body: some View {
         Button(action: accion) {
-            VStack(spacing: 7) {
-                Image(systemName: revisando ? "magnifyingglass" : store.revisado ? "arrow.clockwise" : "sparkles")
-                    .font(.system(size: 27, weight: .medium))
-                    .frame(height: 30)
-                Text(revisando ? "Revisando" : store.revisado ? "Repetir" : "Revisar")
-                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-            }
-            .foregroundColor(.white)
-            .frame(width: 112, height: 112)
+            Text(revisando ? "Revisando" : store.revisado ? "Repetir" : "Revisar")
+                .font(.system(size: 14, weight: .semibold))
         }
-        .buttonStyle(EstiloRedondo(girando: revisando))
+        .buttonStyle(EstiloRemolino(girando: revisando))
         .disabled(desactivado || revisando)
         .help(store.revisado ? "Vuelve a lanzar todas las búsquedas. No borra nada." : "Lanza todas las búsquedas. No borra nada.")
     }
 }
 
-struct AnilloGirando: View {
-    @Environment(\.accessibilityReduceMotion) var quieto
+/// Lleva la cuenta del giro para que el remolino se pare donde está y siga desde ahí la próxima vez.
+final class Giro: ObservableObject {
+    private var base = 0.0
+    private var inicio: Date?
 
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: quieto)) { t in
-            Circle().trim(from: 0, to: 0.3)
-                .stroke(AngularGradient(colors: [.marcaAzul.opacity(0), .marcaAzul, .marcaTurquesa], center: .center, startAngle: .zero, endAngle: .degrees(108)),
-                        style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
-                .rotationEffect(.degrees(quieto ? 0 : t.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.4) / 1.4 * 360))
-        }
+    func angulo(_ d: Date) -> Double { base + (inicio.map { max(d.timeIntervalSince($0), 0) } ?? 0) * 200 }
+
+    func cambiar(_ girando: Bool) {
+        if girando { if inicio == nil { inicio = Date() } }
+        else { base = angulo(Date()).truncatingRemainder(dividingBy: 360); inicio = nil }
     }
 }
 
-struct EstiloRedondo: ButtonStyle {
+struct RemolinoQueGira: View {
+    let girando: Bool
+    let lado: CGFloat
+    @StateObject private var giro = Giro()
+    @Environment(\.accessibilityReduceMotion) var quieto
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 60, paused: !girando || quieto)) { t in
+            Logo(tamano: lado).rotationEffect(.degrees(quieto ? 0 : giro.angulo(t.date)))
+        }
+        .frame(width: lado, height: lado)
+        .onAppear { giro.cambiar(girando) }
+        .onChange(of: girando) { giro.cambiar($0) }
+        .accessibilityHidden(true)
+    }
+}
+
+struct EstiloRemolino: ButtonStyle {
     let girando: Bool
     func makeBody(configuration: Configuration) -> some View { Cuerpo(c: configuration, girando: girando) }
 
@@ -196,22 +206,24 @@ struct EstiloRedondo: ButtonStyle {
 
         var body: some View {
             let encima = raton.encima && activo
-            c.label
-                .background(
-                    Circle()
-                        .fill(LinearGradient(stops: [.init(color: .marcaAzulOscuro, location: 0), .init(color: .marcaAzul, location: 0.72), .init(color: .marcaTurquesa, location: 1)],
-                                             startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .overlay(Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
-                        .brightness(c.isPressed ? -0.06 : encima ? 0.05 : 0)
-                        .shadow(color: .marcaAzul.opacity(encima ? 0.50 : 0.32), radius: encima ? 16 : 11, y: 5)
-                )
-                .scaleEffect(quieto ? 1 : c.isPressed ? 0.96 : encima ? 1.03 : 1)
-                .padding(9)
-                .overlay { if girando { AnilloGirando().padding(2) } }
-                .contentShape(Circle())
-                .animation(.easeOut(duration: 0.18), value: raton.encima)
-                .animation(.easeOut(duration: 0.12), value: c.isPressed)
-                .onHover { raton.encima = $0 }
+            VStack(spacing: 10) {
+                RemolinoQueGira(girando: girando, lado: 82)
+                    .frame(width: 114, height: 114)
+                    .background(
+                        Circle()
+                            .fill(LinearGradient(colors: [.white, Color(red: 0.91, green: 0.91, blue: 0.93)], startPoint: .top, endPoint: .bottom))
+                            .overlay(Circle().strokeBorder(Color.black.opacity(0.07)))
+                            .brightness(c.isPressed ? -0.05 : 0)
+                            .shadow(color: encima ? .marcaAzul.opacity(0.45) : .black.opacity(0.18), radius: encima ? 13 : 8, y: encima ? 3 : 4)
+                    )
+                    .scaleEffect(quieto ? 1 : c.isPressed ? 0.96 : encima ? 1.04 : 1)
+                c.label.foregroundColor(encima ? .turquesa : .primary)
+            }
+            .frame(minWidth: 126)
+            .contentShape(Rectangle())
+            .animation(.easeOut(duration: 0.18), value: raton.encima)
+            .animation(.easeOut(duration: 0.12), value: c.isPressed)
+            .onHover { raton.encima = $0 }
         }
     }
 }

@@ -1,6 +1,6 @@
 # Sweeep: estado del proyecto
 
-Última actualización: 24/12/2026 · versión: **4.0.1**
+Última actualización: 24/12/2026 · versión: **4.0.2**
 
 ## Qué es
 
@@ -111,6 +111,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 
 ## Historial
 
+- 4.0.2: el botón «Revisar» es el remolino sobre un disco claro, como el icono de la app, y gira mientras busca. Lo eligió el usuario entre cinco dibujos.
 - 4.0.1: botón «Revisar» rehecho (al usuario le parecía feo el aro plano): relleno con el degradado de la marca, icono y texto en blanco, sombra suave y arco girando mientras busca.
 - 4.0: **rediseño** aprobado por el usuario con una maqueta: menú lateral por grupos con números, Resumen como pantalla de inicio (lo que se puede liberar, disco por colores y tarjetas), aviso de versión nueva con lo que trae, Ajustes por secciones con Permisos y el mismo estilo en todas las pestañas. No cambia cómo se busca ni cómo se borra.
 - 3.2: **copias de seguridad** de los ajustes y datos de una app: «Guardar copia…» en su ficha, «Restaurar una copia…» en el menú Acciones y en la pantalla inicial (o doble clic en el archivo), y «Guardar antes una copia…» al desinstalar o restablecer.
