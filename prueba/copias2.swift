@@ -42,20 +42,20 @@ arrancar {
     // Ilegible: ni copia ni borrado
     _ = sh("chmod 000 '\(AS)/otra/Cache/dato'")
     let c2 = URL(fileURLWithPath: "/tmp/libre.sweeep")
-    store.pedirConfirmacion(.apps); await esperar(1); ok(store.ofrecerCopia, "ofrece copia al desinstalar"); await captura("copias-confirmar", hoja: true)
+    store.pedirConfirmacion(.apps); await esperar(1); ok(store.ofrecerCopia, "ofrece copia al desinstalar")
     store.confirmando = false; await esperar(1)
-    copias.prepararGuardar(luegoBorrar: true); await midiendo(); await captura("copias-antes", hoja: true)
+    copias.prepararGuardar(luegoBorrar: true); await midiendo()
     copias.guardar(en: c2); await acabar()
     ok(!final.2 && !fm.fileExists(atPath: c2.path) && fm.fileExists(atPath: libre.path) && fm.fileExists(atPath: AS), "con un archivo ilegible no se guarda ni se borra nada")
     ok(sh("ls -A /tmp | grep parcial").isEmpty, "sin archivos a medias")
-    await captura("copias-fallo", hoja: true); copias.cerrar(); _ = sh("chmod 644 '\(AS)/otra/Cache/dato'")
+    copias.cerrar(); _ = sh("chmod 644 '\(AS)/otra/Cache/dato'")
     // Cambia la selección mientras tanto: guarda y no borra
-    store.pedirConfirmacion(.apps); await esperar(0.5); store.confirmando = false; await esperar(1)
+    store.pedirConfirmacion(.apps); store.confirmando = false; await esperar(0.5)
     copias.prepararGuardar(luegoBorrar: true); await midiendo(); store.marcados.removeFirst()
     copias.guardar(en: c2); await acabar(); ok(final.2 && final.1.contains("No se ha borrado") && fm.fileExists(atPath: libre.path), "selección cambiada: no borra"); copias.cerrar()
     // De verdad, sustituyendo la copia anterior
     await elegir(libre); await esperar(1); await elegir(libre)
-    store.pedirConfirmacion(.apps); await esperar(0.5); store.confirmando = false; await esperar(1)
+    store.pedirConfirmacion(.apps); store.confirmando = false; await esperar(0.5)
     copias.prepararGuardar(luegoBorrar: true); await midiendo()
     copias.guardar(en: c2); await esperar(30) { store.mensaje != nil }
     print("   mensaje:", store.mensaje?.texto ?? "-"); store.mensaje = nil

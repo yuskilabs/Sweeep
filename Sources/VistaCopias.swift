@@ -273,7 +273,7 @@ struct VistaCopias: View {
                         .font(.callout).foregroundStyle(.secondary)
                 } else {
                     Text("Guardar copia de \(c.app?.nombreVisible ?? "la app")").font(.title3.bold())
-                    Text(c.luegoBorrar ? "Cuando la copia esté guardada y comprobada, se borrará lo que has marcado." : "Sus ajustes y datos, en un solo archivo.")
+                    Text(c.luegoBorrar ? "Cuando la copia esté guardada y comprobada, lo que has marcado irá a la Papelera." : "Sus ajustes y datos, en un solo archivo.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
             }
