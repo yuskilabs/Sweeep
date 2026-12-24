@@ -11,59 +11,31 @@ struct VistaEspacio: View {
     var body: some View {
         VStack(spacing: 0) {
             cabecera
-            Divider()
             if esp.vista == .duplicados {
                 controles
-                Divider()
                 ListaDuplicados()
             } else if esp.analizando {
-                VStack(spacing: 12) {
-                    Spacer()
-                    ProgressView()
-                    Text("Midiendo carpetas…").foregroundStyle(.secondary)
-                    Text(esp.avance)
-                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                        .multilineTextAlignment(.center).lineLimit(2).truncationMode(.middle)
-                        .frame(maxWidth: 480, minHeight: 30)
-                    Button("Cancelar") { esp.cancelar() }
-                    Spacer()
-                }
-                .frame(maxWidth: .infinity)
+                Buscando(texto: "Midiendo carpetas…", detalle: esp.avance) { Button("Cancelar") { esp.cancelar() } }
             } else if esp.raiz == nil {
-                VStack(spacing: 12) {
-                    Spacer()
-                    Image(systemName: "chart.bar.xaxis").font(.system(size: 46)).foregroundStyle(.secondary)
-                    Text("Pulsa «Analizar» para ver qué ocupa más.").foregroundStyle(.secondary)
-                    Text("Solo se mide: no se abre ni se borra nada. Puede tardar un minuto si tienes muchos archivos.")
-                        .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 440)
+                PantallaVacia(icono: Store.Modo.espacio.icono, color: Store.Modo.espacio.color,
+                              titulo: "Mira qué ocupa más en tu Mac",
+                              texto: "Solo se mide: no se abre ni se borra nada. Puede tardar un minuto si tienes muchos archivos.") {
+                    Button("Analizar") { esp.analizar() }.buttonStyle(.borderedProminent).tint(.turquesa).disabled(store.borrando)
                     Button("Buscar archivos repetidos…") { esp.vista = .duplicados }
-                    Spacer()
                 }
-                .frame(maxWidth: .infinity)
             } else {
                 controles
-                Divider()
                 if esp.vista == .carpetas { ListaCarpetas() } else { ListaGrandes() }
             }
-            Divider()
-            BarraEspacio()
+            if esp.vista == .duplicados || (esp.raiz != nil && !esp.analizando) { BarraEspacio() }
         }
         .quickLookPreview($store.vistaRapida)
     }
 
     var cabecera: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Espacio").font(.title2.bold())
-                Text("Qué carpetas y archivos ocupan más. Nada sale marcado: decides tú.")
-                    .font(.callout).foregroundStyle(.secondary)
-                if esp.capacidad > 0 {
-                    Text("\(Formato.tamano(esp.libre)) libres de \(Formato.tamano(esp.capacidad))"
-                         + (esp.purgable > 1_000_000_000 ? " · \(Formato.tamano(esp.purgable)) los libera macOS solo cuando hacen falta" : ""))
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            Spacer()
+        Encabezado(modo: .espacio, texto: "Qué carpetas y archivos ocupan más. Nada sale marcado: decides tú.",
+                   nota: esp.capacidad > 0 ? "\(Formato.tamano(esp.libre)) libres de \(Formato.tamano(esp.capacidad))"
+                       + (esp.purgable > 1_000_000_000 ? " · \(Formato.tamano(esp.purgable)) los libera macOS solo cuando hacen falta" : "") : nil) {
             if esp.vista != .duplicados {
                 Menu {
                     Button("Tu carpeta") { esp.analizar(AnalisisEspacio.home) }
@@ -75,14 +47,12 @@ struct VistaEspacio: View {
                 }
                 .fixedSize()
                 .disabled(esp.analizando || store.borrando)
-                Button { esp.analizar() } label: {
-                    Label(esp.raiz == nil ? "Analizar" : "Volver a analizar", systemImage: "magnifyingglass")
+                if esp.raiz != nil {
+                    Button { esp.analizar() } label: { Label("Volver a analizar", systemImage: "arrow.clockwise") }
+                        .disabled(esp.analizando || store.borrando)
                 }
-                .controlSize(.large)
-                .disabled(esp.analizando || store.borrando)
             }
         }
-        .padding(16)
     }
 
     var controles: some View {
@@ -110,8 +80,8 @@ struct VistaEspacio: View {
                 .fixedSize()
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.horizontal, Medidas.margen)
+        .padding(.bottom, 12)
     }
 }
 
@@ -152,22 +122,26 @@ struct ListaCarpetas: View {
     var body: some View {
         if let a = esp.actual {
             let maximo = max(a.hijos.first?.tamano ?? 1, a.tamanoMenudo, 1)
-            List {
-                ForEach(a.hijos) { n in
-                    FilaEspacio(nodo: n, proporcion: Double(n.tamano) / Double(maximo), total: a.tamano, conRuta: false)
-                }
-                if a.tamanoMenudo > 0 {
-                    HStack(spacing: 10) {
-                        Image(systemName: "ellipsis.circle").foregroundStyle(.secondary).frame(width: 46)
-                        Text("Archivos y carpetas de menos de 1 MB").foregroundStyle(.secondary)
-                        Spacer()
-                        Text(Formato.tamano(a.tamanoMenudo)).monospacedDigit().foregroundStyle(.secondary)
+            if a.hijos.isEmpty && a.tamanoMenudo == 0 {
+                PantallaVacia(icono: "folder", color: .gray, titulo: "Está vacía")
+            } else {
+                ListaTarjetas {
+                    ForEach(a.hijos) { n in
+                        FilaEspacio(nodo: n, proporcion: Double(n.tamano) / Double(maximo), total: a.tamano, conRuta: false)
+                            .enTarjeta(primera: n.id == a.hijos.first?.id, ultima: n.id == a.hijos.last?.id && a.tamanoMenudo == 0)
                     }
-                    .padding(.vertical, 2)
+                    if a.tamanoMenudo > 0 {
+                        HStack(spacing: 10) {
+                            Image(systemName: "ellipsis.circle").foregroundStyle(.secondary).frame(width: 46)
+                            Text("Archivos y carpetas de menos de 1 MB").foregroundStyle(.secondary)
+                            Spacer()
+                            Text(Formato.tamano(a.tamanoMenudo)).monospacedDigit().foregroundStyle(.secondary)
+                        }
+                        .enTarjeta(primera: a.hijos.isEmpty, ultima: true)
+                    }
                 }
-                if a.hijos.isEmpty && a.tamanoMenudo == 0 { Text("Está vacía.").foregroundStyle(.secondary) }
+                .id(a.ruta)     // cada carpeta empieza arriba
             }
-            .listStyle(.inset)
         }
     }
 }
@@ -178,21 +152,16 @@ struct ListaGrandes: View {
     var body: some View {
         let lista = esp.grandesFiltrados
         if lista.isEmpty {
-            VStack {
-                Spacer()
-                Text(esp.mesesAntiguo == 0 ? "No hay archivos de más de 50 MB." : "No hay archivos de más de 50 MB tan antiguos.")
-                    .foregroundStyle(.secondary)
-                Spacer()
-            }
-            .frame(maxWidth: .infinity)
+            PantallaVacia(icono: "checkmark", color: .green,
+                          titulo: esp.mesesAntiguo == 0 ? "No hay archivos de más de 50 MB" : "No hay archivos de más de 50 MB tan antiguos")
         } else {
             let maximo = max(lista.first?.tamano ?? 1, 1)
-            List {
+            ListaTarjetas {
                 ForEach(lista) { n in
                     FilaEspacio(nodo: n, proporcion: Double(n.tamano) / Double(maximo), total: 0, conRuta: true)
+                        .enTarjeta(primera: n.id == lista.first?.id, ultima: n.id == lista.last?.id)
                 }
             }
-            .listStyle(.inset)
         }
     }
 }
@@ -293,28 +262,19 @@ struct BarraEspacio: View {
     var body: some View {
         let sel = store.seleccionados(.espacio)
         let total = sel.reduce(Int64(0)) { $0 + $1.tamano }
-        HStack(spacing: 12) {
-            BotonMarcar(titulo: "Desmarcar todo", icono: "square") { if esp.vista == .duplicados { dup.marcados = [] } else { esp.marcados = [:] } }
-                .disabled(sel.isEmpty)
+        PieAccion(bytes: total,
+                  detalle: sel.isEmpty ? "Nada marcado" : "\(sel.count) \(sel.count == 1 ? "elemento" : "elementos") para la Papelera",
+                  boton: "Mover a la Papelera",
+                  desactivado: sel.isEmpty || store.borrando || (esp.vista == .duplicados ? dup.buscando : esp.analizando),
+                  ocupado: store.borrando,
+                  accion: { store.pedirConfirmacion(.espacio) }) {
             if esp.sinPermiso > 0 && !esp.analizando && esp.vista != .duplicados {
                 Text(esp.sinPermiso == 1 ? "1 carpeta no se pudo leer" : "\(esp.sinPermiso) carpetas no se pudieron leer")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
-            Spacer()
-            if store.borrando { ProgressView().controlSize(.small) }
-            Text(sel.isEmpty ? "Nada marcado" : "\(sel.count) \(sel.count == 1 ? "elemento" : "elementos") · \(Formato.tamano(total))")
-                .monospacedDigit()
-                .fontWeight(.medium)
-                .foregroundColor(sel.isEmpty ? .secondary : .turquesa)
-            Button { store.pedirConfirmacion(.espacio) } label: {
-                Label("Mover a la Papelera", systemImage: "trash").padding(.horizontal, 4)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .tint(.red)
-            .disabled(sel.isEmpty || store.borrando || (esp.vista == .duplicados ? dup.buscando : esp.analizando))
+            Button("Desmarcar todo") { if esp.vista == .duplicados { dup.marcados = [] } else { esp.marcados = [:] } }
+                .buttonStyle(.borderless).tint(.turquesa).fixedSize()
+                .disabled(sel.isEmpty)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
     }
 }

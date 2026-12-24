@@ -37,50 +37,32 @@ struct VistaNovedades: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Actualizaciones").font(.title2.bold())
-                    Text("Qué apps tienen una versión nueva. Sweeep solo avisa: cada una se actualiza en su sitio.")
-                        .font(.callout).foregroundStyle(.secondary)
+            Encabezado(modo: .actualizaciones, texto: "Qué apps tienen una versión nueva. Sweeep solo avisa: cada una se actualiza en su sitio.") {
+                if nov.buscado {
+                    Button { nov.buscar(store.apps) } label: { Label("Volver a buscar", systemImage: "arrow.clockwise") }
+                        .disabled(nov.buscando || store.cargandoApps)
                 }
-                Spacer()
-                Button { nov.buscar(store.apps) } label: {
-                    Label(nov.buscado ? "Volver a buscar" : "Buscar", systemImage: "magnifyingglass")
-                }
-                .controlSize(.large)
-                .disabled(nov.buscando || store.cargandoApps)
             }
-            .padding(16)
-            Divider()
             if nov.buscando {
-                VStack(spacing: 12) {
-                    Spacer()
-                    ProgressView(value: Double(nov.hechas), total: Double(max(nov.total, 1))).frame(width: 260)
-                    Text("\(nov.hechas) de \(nov.total) apps").foregroundStyle(.secondary).monospacedDigit()
-                    Spacer()
-                }
-                .frame(maxWidth: .infinity)
+                Buscando(texto: "Preguntando por cada app…", detalle: "\(nov.hechas) de \(nov.total) apps",
+                         progreso: Double(nov.hechas) / Double(max(nov.total, 1)))
             } else if !nov.buscado {
-                VStack(spacing: 12) {
-                    Spacer()
-                    Image(systemName: "arrow.down.app").font(.system(size: 46)).foregroundStyle(.secondary)
-                    Text("Pulsa «Buscar» para ver qué apps se han quedado atrás.").foregroundStyle(.secondary)
-                    Text("Se pregunta a la App Store, a la web de cada autor y a la lista de Homebrew. Solo se envía el identificador de las apps de la App Store, y solo cuando pulsas.")
-                        .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 460)
-                    Spacer()
+                PantallaVacia(icono: Store.Modo.actualizaciones.icono, color: Store.Modo.actualizaciones.color,
+                              titulo: "Mira qué apps se han quedado atrás",
+                              texto: "Se pregunta a la App Store, a la web de cada autor y a la lista de Homebrew. Solo se envía el identificador de las apps de la App Store, y solo cuando pulsas.") {
+                    Button("Buscar") { nov.buscar(store.apps) }
+                        .buttonStyle(.borderedProminent).tint(.turquesa).disabled(store.cargandoApps)
                 }
-                .frame(maxWidth: .infinity)
             } else {
                 if nov.resultado.nuevas.isEmpty {
-                    VStack(spacing: 10) {
-                        Spacer()
-                        Image(systemName: "checkmark.circle").font(.system(size: 42)).foregroundColor(.green)
-                        Text("No he encontrado versiones nuevas.").foregroundStyle(.secondary)
-                        Spacer()
-                    }
-                    .frame(maxWidth: .infinity)
+                    PantallaVacia(icono: "checkmark", color: .green, titulo: "No he encontrado versiones nuevas")
                 } else {
-                    List { ForEach(nov.resultado.nuevas) { FilaNovedad(n: $0) } }.listStyle(.inset)
+                    let nuevas = nov.resultado.nuevas
+                    ListaTarjetas {
+                        ForEach(nuevas) { n in
+                            FilaNovedad(n: n).enTarjeta(primera: n.id == nuevas.first?.id, ultima: n.id == nuevas.last?.id)
+                        }
+                    }
                 }
                 Divider()
                 pie
@@ -110,8 +92,8 @@ struct VistaNovedades: View {
                 .frame(maxHeight: 90)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.horizontal, Medidas.margen)
+        .padding(.vertical, 12)
     }
 
     /// Sin repetir las que tienen el mismo nombre.
@@ -133,7 +115,7 @@ struct FilaNovedad: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            IconoArchivo(n.app.url.path).frame(width: 30, height: 30)
+            IconoArchivo(n.app.url.path).frame(width: 34, height: 34)
             VStack(alignment: .leading, spacing: 2) {
                 Text(n.app.nombreVisible).lineLimit(1)
                 Text(n.origen).font(.caption).foregroundStyle(.secondary)

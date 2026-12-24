@@ -220,8 +220,8 @@ enum Formato {
     }()
 
     static func uso(_ d: Date?) -> String {
-        guard let d else { return "sin datos de uso" }
-        return "usada " + relativa.localizedString(for: d, relativeTo: Date())
+        guard let d else { return "Sin datos de uso" }
+        return "Usada " + relativa.localizedString(for: d, relativeTo: Date())
     }
 
     static let fecha: DateFormatter = {

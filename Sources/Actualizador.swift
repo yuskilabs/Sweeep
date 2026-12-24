@@ -139,7 +139,12 @@ final class Actualizador: ObservableObject {
     }
 
     @Published var estado: Estado = .sinBuscar
-    private var ultimaBusqueda: Date?
+    @Published var ultimaBusqueda: Date?
+    /// Se queda mientras se vuelve a buscar o se instala, para que el aviso no aparezca y desaparezca.
+    @Published var versionNueva: String?
+    /// Lo que trae la versión nueva, por versiones. Vacío si no se ha podido leer.
+    @Published var notas: [NotasVersion] = []
+    var instalando: Bool { if case .instalando = estado { return true }; return false }
 
     static var versionActual: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
@@ -166,16 +171,28 @@ final class Actualizador: ObservableObject {
         estado = .buscando
         DispatchQueue.global(qos: .utility).async {
             var nuevo: Estado
+            var notas: [NotasVersion] = []
             do {
                 let v = try Actualizacion.ultimaVersion()
                 nuevo = Actualizacion.esMayor(v, que: Self.versionActual) ? .disponible(v) : .alDia
                 Log.write("actualización: en GitHub está la \(v)")
+                if case .disponible = nuevo, let d = try? Actualizacion.descargar(NotasVersion.origen) {
+                    notas = NotasVersion.leer(String(decoding: d, as: UTF8.self))
+                        .filter { Actualizacion.esMayor($0.version, que: Self.versionActual) && !Actualizacion.esMayor($0.version, que: v) }
+                }
             } catch {
                 let t = (error as? Actualizacion.Fallo)?.texto ?? error.localizedDescription
                 Log.write("actualización: \(t)")
                 nuevo = manual ? .fallo(t) : antes
             }
-            DispatchQueue.main.async { self.estado = nuevo }
+            DispatchQueue.main.async {
+                self.estado = nuevo
+                switch nuevo {
+                case .disponible(let v): self.versionNueva = v; self.notas = notas
+                case .alDia: self.versionNueva = nil; self.notas = []
+                default: break
+                }
+            }
         }
     }
 
@@ -200,4 +217,30 @@ final class Actualizador: ObservableObject {
             }
         }
     }
+}
+
+/// Un apartado de NOVEDADES.md: «## 4.0» y sus líneas «- …».
+struct NotasVersion: Identifiable, Equatable {
+    static let origen = URL(string: "https://raw.githubusercontent.com/yuskilabs/Sweeep/main/NOVEDADES.md")!
+    let version: String
+    var lineas: [String] = []
+    var id: String { version }
+
+    static func leer(_ texto: String) -> [NotasVersion] {
+        var res: [NotasVersion] = []
+        for l in texto.components(separatedBy: .newlines) {
+            if l.hasPrefix("## ") {
+                res.append(NotasVersion(version: l.dropFirst(3).trimmingCharacters(in: .whitespaces)))
+            } else if l.hasPrefix("- "), !res.isEmpty {
+                res[res.count - 1].lineas.append(String(l.dropFirst(2)))
+            }
+        }
+        return res.filter { !$0.lineas.isEmpty }
+    }
+
+    /// Las de la versión instalada, que van dentro de la app.
+    static let instalada: [NotasVersion] = {
+        guard let u = Bundle.main.url(forResource: "NOVEDADES", withExtension: "md"), let t = try? String(contentsOf: u, encoding: .utf8) else { return [] }
+        return leer(t).filter { $0.version == Actualizador.versionActual }
+    }()
 }

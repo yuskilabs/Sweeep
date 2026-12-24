@@ -35,7 +35,7 @@ final class Store: ObservableObject {
         }
     }
 
-    @Published var modo: Modo = .apps
+    @Published var modo: Modo = .resumen
     @Published var apps: [AppInfo] = []
     @Published var cargandoApps = false
     @Published var completandoApps = false
@@ -594,7 +594,23 @@ final class Store: ObservableObject {
 
     // MARK: - Resumen
 
-    @Published var revisado = false
+    @Published var fechaRevision: Date?
+    var revisado: Bool { fechaRevision != nil }
+
+    /// Lo que se ganaría con lo marcado en Limpieza o en Huérfanos.
+    func liberable(_ m: Modo) -> Int64 { seleccionados(m).reduce(0) { $0 + $1.tamano } }
+
+    /// Cómo se reparte el disco, con lo que ya se ha medido. Lo que no se conoce va a «Todo lo demás».
+    func reparto(capacidad: Int64, libre: Int64) -> (apps: Int64, datos: Int64, liberable: Int64, resto: Int64) {
+        let usado = max(capacidad - libre, 0)
+        let limpias = seleccionados(.limpieza)
+        // Las cachés de las apps ya cuentan como «Se puede liberar».
+        let cachesYaContadas = limpias.filter { $0.categoria == .caches && $0.url.path.hasPrefix(Limpieza.home + "/Library/") }.reduce(Int64(0)) { $0 + $1.tamano }
+        let l = min(limpias.reduce(0) { $0 + $1.tamano } + liberable(.huerfanos), usado)
+        let a = min(apps.compactMap(\.tamano).reduce(0, +), usado - l)
+        let d = min(max(apps.compactMap(\.tamanoDatos).reduce(0, +) - cachesYaContadas, 0), usado - l - a)
+        return (a, d, l, usado - l - a - d)
+    }
 
     /// Apps que no se abren desde hace el plazo elegido en Ajustes.
     var olvidadas: [AppInfo] {
@@ -605,7 +621,7 @@ final class Store: ObservableObject {
     /// Lanza todas las búsquedas. No borra nada.
     func revisarTodo() {
         guard !cargandoApps, !borrando else { return }
-        revisado = true
+        fechaRevision = Date()
         if !buscandoLimpieza { buscarLimpieza() }
         if !buscandoHuerfanos { buscarHuerfanos() }
         if !buscandoArranque { buscarArranque() }

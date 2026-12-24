@@ -32,4 +32,4 @@ P
 hacer CajaPrueba com.pruebayus.caja si
 hacer LibrePrueba com.pruebayus.libre no
 # Los avisos cargan el icono de la app, y en los Mac de GitHub eso puede dejar parada la ventana
-sed -i '' 's/get: { store.mensaje != nil }/get: { false }/' /tmp/S/Vistas.swift; grep -c 'get: { false }' /tmp/S/Vistas.swift
+sed -i '' 's/get: { store.mensaje != nil }/get: { false }/' /tmp/S/VistaMenu.swift; grep -c 'get: { false }' /tmp/S/VistaMenu.swift
