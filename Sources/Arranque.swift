@@ -31,6 +31,7 @@ struct ElementoArranque: Identifiable, Hashable {
     let etiqueta: String          // Label del plist o nombre del ítem de inicio
     let url: URL                  // plist (agentes y servicios) o la app (ítems de inicio)
     var programa: String?
+    var rutaItem: String?         // ítems de inicio: la ruta tal como la da macOS (puede venir vacía)
     var activo: Bool
     var enMarcha = false
     var programaExiste = true
@@ -49,6 +50,7 @@ struct ElementoArranque: Identifiable, Hashable {
 enum Arranque {
     static let fm = FileManager.default
     static let home = FileManager.default.homeDirectoryForCurrentUser
+    static var sinPermisoItems = false     // la última vez, macOS no dejó leer los ítems de inicio
     static let claveDesactivados = "itemsInicioDesactivados"
     static let mensajeAjustes = "macOS lo tiene desactivado en Ajustes › General › Ítems de inicio › Actividad en segundo plano. Actívalo allí (te abro el panel)"
 
@@ -87,7 +89,7 @@ enum Arranque {
                 e.sinPrograma = programa == nil && d["BundleProgram"] == nil && !cargado
                 e.desactivadoEnAjustes = !desactivado && !cargado && !e.sinPrograma
                 e.enMarcha = tipo != .servicio && enMarcha.contains(etiqueta)
-                if let p = programa, p.hasPrefix("/") { e.programaExiste = fm.fileExists(atPath: p) }
+                if let p = programa, p.hasPrefix("/") { e.programaExiste = fm.fileExists(atPath: p) || Buscador.discoAusente(p) != nil }
                 let d2 = dueno(etiqueta: etiqueta, programa: programa, apps: apps)
                 e.app = d2.0
                 e.seguro = d2.1
@@ -101,18 +103,21 @@ enum Arranque {
         }
 
         // Ítems de inicio (Ajustes › General › Ítems de inicio), y los que Sweeep desactivó.
-        let activos = ItemsInicio.listar()
+        let leidos = ItemsInicio.listar()
+        sinPermisoItems = leidos == nil
+        let activos = leidos ?? []
         let rutasActivas = Set(activos.map(\.ruta))
         for (nombre, ruta) in activos {
             var e = ElementoArranque(tipo: .itemInicio, etiqueta: nombre, url: URL(fileURLWithPath: ruta), activo: true)
-            e.programaExiste = ruta.isEmpty || fm.fileExists(atPath: ruta)
+            e.rutaItem = ruta
+            e.programaExiste = ruta.isEmpty || fm.fileExists(atPath: ruta) || Buscador.discoAusente(ruta) != nil
             e.app = apps.first { $0.url.path == ruta }
             e.seguro = e.app != nil
             res.append(e)
         }
         for par in guardados() where !rutasActivas.contains(par[1]) {
             var e = ElementoArranque(tipo: .itemInicio, etiqueta: par[0], url: URL(fileURLWithPath: par[1]), activo: false)
-            e.programaExiste = fm.fileExists(atPath: par[1])
+            e.programaExiste = fm.fileExists(atPath: par[1]) || Buscador.discoAusente(par[1]) != nil
             e.app = apps.first { $0.url.path == par[1] }
             res.append(e)
         }
@@ -159,7 +164,13 @@ enum Arranque {
         if let p = programa, let a = apps.first(where: { p.hasPrefix($0.url.path + "/") }) { return (a, true, []) }
         let l = etiqueta.lowercased()
         if let a = apps.first(where: { $0.etiquetasArranque.contains(etiqueta) }) { return (a, true, []) }
-        if let a = apps.first(where: { l.hasPrefix($0.bundleID.lowercased()) }) { return (a, true, []) }
+        // «com.fabricante.app.agente», pero no «com.fabricante.appcenter». Si encajan varias, la más concreta.
+        let suyas = apps.filter { a in
+            let id = a.bundleID.lowercased()
+            guard !id.isEmpty, l.hasPrefix(id) else { return false }
+            return l.dropFirst(id.count).first.map { !$0.isLetter && !$0.isNumber } ?? true
+        }
+        if let a = suyas.max(by: { $0.bundleID.count < $1.bundleID.count }) { return (a, true, []) }
         let pre = Coincidencia.prefijoFabricante(l)
         if !pre.isEmpty {
             let delFabricante = apps.filter { $0.bundleID.lowercased().hasPrefix(pre) }.map(\.nombreVisible)
@@ -185,7 +196,7 @@ enum Arranque {
                 }
                 olvidar(ruta)
             } else {
-                guard ItemsInicio.borrar(e.etiqueta) else {
+                guard ItemsInicio.borrar(e.etiqueta, ruta: e.rutaItem ?? ruta) else {
                     return "macOS no dejó quitarlo (revisa el permiso de Automatización para Eventos del Sistema)"
                 }
                 recordar(e.etiqueta, ruta)

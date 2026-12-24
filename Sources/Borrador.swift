@@ -7,7 +7,9 @@ enum Borrador {
         var movidos: [Resto] = []
         var fallos: [(Resto, String)] = []
         var destinos: [String: String] = [:]   // ruta original → ruta en la Papelera
+        var inodos: [String: UInt64] = [:]     // ruta original → número del archivo en la Papelera
         var cancelado = false
+        var nada = false                       // la app no se pudo mover y no se ha tocado nada más
         var dock = false
     }
 
@@ -40,6 +42,31 @@ enum Borrador {
             restos.removeAll(where: suyos)
         }
 
+        // Si la app necesita contraseña, se pide antes de tocar nada: si se cancela, no puede quedarse la app sin sus datos.
+        if restos.contains(where: { $0.categoria == .app && $0.requiereAdmin }),
+           let codigo = Admin.pedirPermiso(motivo: "Sweeep necesita tu contraseña para mover la app a la Papelera.") {
+            res.cancelado = codigo == -128
+            res.nada = true
+            let texto = res.cancelado ? "Cancelaste la contraseña" : "No se pudo obtener permiso de administrador"
+            res.fallos += restos.map { ($0, texto) }
+            Log.write("sin permiso para mover la app: no se ha tocado nada")
+            return res
+        }
+
+        // Los permisos de privacidad van antes que la app: en cuanto se mueve, tccutil ya no la reconoce.
+        permisos(restos.filter { !$0.tcc.isEmpty }, &res)
+        restos.removeAll { !$0.tcc.isEmpty }
+
+        // Después la app. Si no se puede mover, lo suyo se queda como está.
+        for a in restos where a.categoria == .app {
+            if a.requiereAdmin { comoAdministrador([a], &res) } else if !mover(a, &res) { comoAdministrador([a], &res) }
+            guard !res.movidos.contains(where: { $0.id == a.id }) else { continue }
+            let suyos: (Resto) -> Bool = { r in r.categoria != .app && (apps.count == 1 || r.dueno == a.dueno) }
+            for r in restos where suyos(r) { res.fallos.append((r, "No se ha tocado porque la app no se pudo mover")) }
+            restos.removeAll(where: suyos)
+        }
+        restos.removeAll { $0.categoria == .app }
+
         // Detener los agentes de usuario antes de borrar sus plists.
         let uid = getuid()
         for r in restos where r.servicio != nil && r.servicio!.sistema == false {
@@ -53,36 +80,13 @@ enum Borrador {
                 else { res.fallos.append((r, "El llavero no dejó borrarla (quizá pidió permiso y se canceló)")) }
                 continue
             }
-            if !r.tcc.isEmpty {
-                // Permisos de privacidad: los del usuario con tccutil; los del sistema, además, como administrador.
-                var ok = true
-                for id in r.tcc where Buscador.ejecutar("/usr/bin/tccutil", ["reset", "All", id]).0 != 0 { ok = false }
-                Log.write("tccutil reset All \(r.tcc.joined(separator: " ")): \(ok ? "ok" : "con errores")")
-                if r.requiereAdmin { admin.append(r) }
-                else if ok { res.movidos.append(r) }
-                else { res.fallos.append((r, "tccutil no pudo restablecer los permisos")) }
-                continue
-            }
             if let nombre = r.itemInicio {
-                if ItemsInicio.borrar(nombre) { res.movidos.append(r) }
+                if ItemsInicio.borrar(nombre, ruta: r.rutaItem) { res.movidos.append(r) }
                 else { res.fallos.append((r, "macOS no dejó quitar el ítem de inicio (revisa el permiso de Automatización)")) }
                 continue
             }
             if r.recibo != nil || r.requiereAdmin || r.deRoot { admin.append(r); continue }
-            do {
-                var destino: NSURL?
-                try fm.trashItem(at: r.url, resultingItemURL: &destino)
-                res.movidos.append(r)
-                if let d = destino?.path { res.destinos[r.id] = d }
-                Log.write("papelera: \(r.id)")
-            } catch {
-                if (try? fm.attributesOfItem(atPath: r.url.path)) == nil {
-                    res.movidos.append(r)          // ya no estaba
-                } else {
-                    Log.write("papelera: sin permiso para \(r.id) (\(error.localizedDescription)); se intenta como administrador")
-                    admin.append(r)
-                }
-            }
+            if !mover(r, &res) { admin.append(r) }
         }
         if !admin.isEmpty { comoAdministrador(admin, &res) }
 
@@ -96,15 +100,58 @@ enum Borrador {
         if Ajustes.shared.quitarDelDock && !quitadas.isEmpty {
             res.dock = Dock.quitar(quitadas)
         }
+        for (original, papelera) in res.destinos { res.inodos[original] = inodo(papelera) }
         return res
+    }
+
+    /// Mueve un archivo a la Papelera. Devuelve false si hace falta ser administrador.
+    private static func mover(_ r: Resto, _ res: inout Resultado) -> Bool {
+        do {
+            var destino: NSURL?
+            try fm.trashItem(at: r.url, resultingItemURL: &destino)
+            res.movidos.append(r)
+            if let d = destino?.path { res.destinos[r.id] = d }
+            Log.write("papelera: \(r.id)")
+        } catch {
+            guard (try? fm.attributesOfItem(atPath: r.url.path)) != nil else {
+                res.movidos.append(r)          // ya no estaba
+                return true
+            }
+            Log.write("papelera: sin permiso para \(r.id) (\(error.localizedDescription)); se intenta como administrador")
+            return false
+        }
+        return true
+    }
+
+    /// Permisos de privacidad: los del usuario con tccutil; los del sistema, además, como administrador.
+    private static func permisos(_ l: [Resto], _ res: inout Resultado) {
+        var admin: [Resto] = []
+        for r in l {
+            var ok = true
+            for id in r.tcc where Buscador.ejecutar("/usr/bin/tccutil", ["reset", "All", id]).0 != 0 { ok = false }
+            Log.write("tccutil reset All \(r.tcc.joined(separator: " ")): \(ok ? "ok" : "con errores")")
+            if r.requiereAdmin { admin.append(r) }
+            else if ok { res.movidos.append(r) }
+            else { res.fallos.append((r, "tccutil no pudo restablecer los permisos")) }
+        }
+        if !admin.isEmpty { comoAdministrador(admin, &res) }
+    }
+
+    /// Procesos de esta copia de la app. Si hay otra copia instalada en otro sitio, los suyos no cuentan.
+    static func abiertas(_ app: AppInfo) -> [NSRunningApplication] {
+        let suya = app.url.resolvingSymlinksInPath().path
+        return ([app.bundleID] + app.idsInternos).flatMap { NSRunningApplication.runningApplications(withBundleIdentifier: $0) }.filter { p in
+            guard let ruta = p.bundleURL?.resolvingSymlinksInPath().path, ruta != suya, !ruta.hasPrefix(suya + "/"),
+                  !ruta.contains("/AppTranslocation/"),       // copia temporal que hace macOS de una app descargada
+                  let otra = Arranque.paquete(ruta), let d = Apps.plist(URL(fileURLWithPath: otra)) else { return true }
+            return (d["CFBundleIdentifier"] as? String)?.lowercased() != app.bundleID.lowercased()
+        }
     }
 
     /// Pide a la app (y a sus componentes) que se cierren, sin forzar. Devuelve false si siguen abiertos.
     @discardableResult
     static func cerrar(_ app: AppInfo) -> Bool {
-        let ids = [app.bundleID] + app.idsInternos
-        var abiertas: [NSRunningApplication] = []
-        for id in ids { abiertas += NSRunningApplication.runningApplications(withBundleIdentifier: id) }
+        let abiertas = Self.abiertas(app)
         guard !abiertas.isEmpty else { return true }
         Log.write("cerrando \(abiertas.count) procesos de \(app.bundleID)")
         abiertas.forEach { $0.terminate() }
@@ -200,11 +247,22 @@ enum Borrador {
         var pendientes: [String: String] = [:]   // lo que sigue en la Papelera y se puede volver a intentar
     }
 
-    static func restaurar(_ destinos: [String: String]) -> ResultadoRestaurar {
+    static func inodo(_ ruta: String) -> UInt64? {
+        var s = stat()
+        return lstat(ruta, &s) == 0 ? UInt64(s.st_ino) : nil
+    }
+
+    /// ¿Sigue en la Papelera lo que se movió, y no otra cosa con el mismo nombre? Las entradas antiguas no guardan el número.
+    static func sigue(_ papelera: String, inodo n: UInt64?) -> Bool {
+        guard let hay = inodo(papelera) else { return false }
+        return n == nil || n == hay
+    }
+
+    static func restaurar(_ destinos: [String: String], inodos: [String: UInt64] = [:]) -> ResultadoRestaurar {
         var r = ResultadoRestaurar()
         var admin: [(String, String)] = []
         for (original, papelera) in destinos.sorted(by: { $0.key.count < $1.key.count }) {
-            guard (try? fm.attributesOfItem(atPath: papelera)) != nil else { r.noEstaban += 1; continue }
+            guard sigue(papelera, inodo: inodos[original]) else { r.noEstaban += 1; continue }
             if (try? fm.attributesOfItem(atPath: original)) != nil { r.ocupados += 1; r.pendientes[original] = papelera; continue }
             let padre = URL(fileURLWithPath: original).deletingLastPathComponent()
             do {

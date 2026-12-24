@@ -124,6 +124,7 @@ enum Huerfanos {
                 r.tamano = kb * 1024
                 res.append(r)
             }
+            if Root.sinPermiso { res.append(Root.aviso()) }
         }
 
         // Permisos de privacidad de apps que ya no existen
@@ -166,20 +167,33 @@ enum Huerfanos {
 
         // Ítems de inicio («Abrir al iniciar sesión») cuya app ya no existe
         if ajustes.huerfanosInicio {
-            for (nombre, ruta) in ItemsInicio.listar() {
-                let existe = !ruta.isEmpty && ruta != "missing value" && FileManager.default.fileExists(atPath: ruta)
-                guard !existe else { continue }
+            let items = ItemsInicio.listar()
+            if items == nil {
+                var r = Resto(url: URL(fileURLWithPath: "/login-item-sin-permiso"), categoria: .arranque, confianza: .probable,
+                              motivo: ItemsInicio.sinPermiso)
+                r.titulo = "No se han podido mirar los ítems de inicio"
+                r.detalle = "Falta el permiso de Automatización"
+                r.soloInfo = true
+                r.ajustesURL = ItemsInicio.ajustesPermiso
+                r.dueno = "ítems de inicio"
+                res.append(r)
+            }
+            for (nombre, ruta) in items ?? [] {
+                guard ruta.isEmpty || !FileManager.default.fileExists(atPath: ruta) else { continue }
                 var r = Resto(url: URL(fileURLWithPath: "/login-item/" + nombre), categoria: .arranque, confianza: .probable,
                               motivo: "Abrir al iniciar sesión: la app ya no existe")
                 r.titulo = "Ítem de inicio «\(nombre)»"
-                r.detalle = ruta.isEmpty || ruta == "missing value" ? "Sin ruta" : Formato.ruta(URL(fileURLWithPath: ruta))
+                r.detalle = ruta.isEmpty ? "Sin ruta" : Formato.ruta(URL(fileURLWithPath: ruta))
                 r.itemInicio = nombre
+                r.rutaItem = ruta
+                r.clave = "/login-item/\(nombre)|\(ruta)"
+                if let d = Buscador.discoAusente(ruta) { r.aviso = "Está en el disco «\(d)», que ahora no está conectado" }
                 r.dueno = nombre
                 res.append(r)
             }
         }
         // «Permitir en segundo plano» de apps que ya no existen (solo aviso; necesita contraseña)
-        if ajustes.buscarEnRoot { res += SegundoPlano.huerfanos() }
+        if ajustes.buscarEnRoot && !Root.sinPermiso { res += SegundoPlano.huerfanos() }
         return Buscador.terminar(res)
     }
 
@@ -207,8 +221,14 @@ enum Huerfanos {
     static func programaExiste(_ d: [String: Any]) -> Bool {
         var prog = d["Program"] as? String
         if prog == nil, let a = d["ProgramArguments"] as? [String] { prog = a.first }
-        guard let p = prog, p.hasPrefix("/") else { return d["BundleProgram"] != nil }
-        return FileManager.default.fileExists(atPath: p)
+        let fm = FileManager.default
+        guard let p = prog, !p.isEmpty else { return d["BundleProgram"] != nil }
+        if p.hasPrefix("/") { return fm.fileExists(atPath: p) || Buscador.discoAusente(p) != nil }
+        // «python3 /ruta/guion.py»: launchd lo busca en estas carpetas. Lo que importa es el guion.
+        let carpetas = ["/usr/bin", "/bin", "/usr/sbin", "/sbin", "/usr/local/bin", "/opt/homebrew/bin"]
+        guard d["BundleProgram"] != nil || carpetas.contains(where: { fm.fileExists(atPath: $0 + "/" + p) }) else { return false }
+        guard let guion = (d["ProgramArguments"] as? [String])?.dropFirst().first(where: { $0.hasPrefix("/") }) else { return true }
+        return fm.fileExists(atPath: guion) || Buscador.discoAusente(guion) != nil
     }
 
     /// Todos los bundles que conoce Spotlight (apps en cualquier carpeta, extensiones…).

@@ -68,6 +68,7 @@ final class Store: ObservableObject {
     @Published var cambiandoArranque: Set<String> = []
     @Published var arranqueABorrar: ElementoArranque?
     @Published var perfiles: [PerfilConfiguracion] = []
+    @Published var arranqueSinItems = false     // macOS no deja leer los ítems de inicio
 
     @Published var extensiones: [Resto] = []
     @Published var marcadosExtensiones: Set<String> = []
@@ -80,7 +81,7 @@ final class Store: ObservableObject {
     @Published var accesoTotal = true
 
     @Published var confirmando = false
-    @Published var borrando = false
+    @Published var borrando = false { didSet { if !borrando { salirSiToca() } } }
     @Published var mensaje: Mensaje?
     @Published var vistaRapida: URL?
     @Published var listaCopiada = false
@@ -90,6 +91,19 @@ final class Store: ObservableObject {
     private let cola = DispatchQueue(label: "sweeep.trabajo", qos: .userInitiated)
     /// Aparte, para que calcular tamaños (que puede tardar) no haga esperar a las búsquedas ni al borrado.
     private let colaTamanos = DispatchQueue(label: "sweeep.tamanos", qos: .utility)
+
+    /// Si se cierra Sweeep a mitad de un borrado, espera a terminar y a guardar el Historial.
+    private var salirAlAcabar = false
+    func puedeSalir() -> Bool {
+        guard borrando || reparando != nil else { return true }
+        salirAlAcabar = true
+        return false
+    }
+    private func salirSiToca() {
+        guard salirAlAcabar else { return }
+        salirAlAcabar = false
+        DispatchQueue.main.async { NSApp.terminate(nil) }
+    }
 
     init() {
         Migracion.desdeSinRastro()
@@ -163,6 +177,8 @@ final class Store: ObservableObject {
     /// Resumen de la lista filtrada para el pie de la barra lateral.
     var resumenFiltro: String {
         let l = appsFiltradas
+        let b = busqueda.trimmingCharacters(in: .whitespaces)
+        if l.isEmpty && !b.isEmpty { return "Ninguna app de este filtro coincide con «\(b)»." }
         if l.isEmpty {
             switch filtro {
             case .intel: return "Ninguna app necesita Rosetta. Todas están listas para los próximos macOS."
@@ -245,10 +261,12 @@ final class Store: ObservableObject {
                 self.apps = sueltas.isEmpty ? rapida : (rapida + sueltas).sorted {
                     $0.nombreVisible.localizedCaseInsensitiveCompare($1.nombreVisible) == .orderedAscending
                 }
-                let quedan = self.seleccionadas.intersection(self.apps.map(\.id))
-                if quedan != self.seleccionadas { self.seleccionadas = quedan }
                 self.cargandoApps = false
                 self.completandoApps = true
+                // Con la lista nueva hay que volver a mirar qué comparte la app elegida con las demás.
+                let quedan = self.seleccionadas.intersection(self.apps.map(\.id))
+                if quedan != self.seleccionadas { self.seleccionadas = quedan }
+                else if !quedan.isEmpty { self.analizarSeleccion() }
             }
             self.colaTamanos.async {
                 // Segunda pasada: firma, componentes, tamaño y último uso de todas.
@@ -284,12 +302,15 @@ final class Store: ObservableObject {
         ficha = nil
         guard !elegidas.isEmpty else { analizando = false; return }
         analizando = true
+        if cargandoApps { return }      // sin la lista entera no se sabe qué se comparte: cargarApps lo lanza al acabar
         let ids = Set(elegidas.map(\.id))
-        let otras = apps.filter { !ids.contains($0.id) }
+        let conocidas = apps.filter { !ids.contains($0.id) }
         let varias = elegidas.count > 1
         cola.async {
             var porRuta: [String: Resto] = [:]
             var completas: [AppInfo] = []
+            // Hacen falta la firma y los grupos de todas; si no, lo compartido saldría como si fuera solo de esta.
+            let otras = conocidas.map { Apps.completar($0, conTamano: false) } + Apps.noDisponibles()
             for app in elegidas {
                 let completa = Apps.completar(app)
                 completas.append(completa)
@@ -327,7 +348,7 @@ final class Store: ObservableObject {
         }
     }
 
-    func reanalizar() { analizarSeleccion() }
+    func reanalizar() { Admin.volverAPreguntar(); analizarSeleccion() }
 
     /// Apps arrastradas, abiertas desde el Dock o desde el menú del Finder.
     func analizar(urls: [URL], accion nueva: Accion? = nil) {
@@ -340,13 +361,17 @@ final class Store: ObservableObject {
         modo = .apps
         busqueda = ""
         var ids = Set<String>()
+        var intocables: [String] = []
         for url in apps_ {
             if apps.contains(where: { $0.id == url.path }) { ids.insert(url.path); continue }
             guard let a = Apps.info(url) else { continue }
+            if let m = Apps.motivoIntocable(a) { intocables.append(m); continue }
             apps.append(a)
             ids.insert(a.id)
         }
         apps.sort { $0.nombreVisible.localizedCaseInsensitiveCompare($1.nombreVisible) == .orderedAscending }
+        if !intocables.isEmpty { mensaje = Mensaje(titulo: "No se puede tocar", texto: intocables.joined(separator: "\n")) }
+        if ids.isEmpty && !intocables.isEmpty { return }
         if ids.isEmpty {
             mensaje = Mensaje(titulo: "No se puede leer la app", texto: "No encuentro su Info.plist ni su Bundle ID.")
         } else if ids == seleccionadas {
@@ -391,6 +416,7 @@ final class Store: ObservableObject {
 
     func buscarHuerfanos() {
         buscandoHuerfanos = true
+        Admin.volverAPreguntar()
         huerfanos = []
         marcadosHuerfanos = []
         let instaladas = apps
@@ -441,6 +467,7 @@ final class Store: ObservableObject {
 
     /// ⌘R: vuelve a buscar en la pestaña actual.
     func volverABuscar() {
+        guard !cargandoApps else { return }
         switch modo {
         case .apps: if seleccionadas.isEmpty { cargarApps() } else { reanalizar() }
         case .huerfanos: if !buscandoHuerfanos { buscarHuerfanos() }
@@ -492,15 +519,18 @@ final class Store: ObservableObject {
 
     func buscarArranque() {
         buscandoArranque = true
+        Admin.volverAPreguntar()
         let instaladas = apps
         cola.async {
             let completas = instaladas.map { Apps.completar($0, conTamano: false) }
             let r = Arranque.listar(apps: completas)
             let p = Perfiles.listar(recargar: true)
+            let sinItems = Arranque.sinPermisoItems
             Log.write("arranque: \(r.count) elementos, \(p.count) perfiles")
             DispatchQueue.main.async {
                 self.arranque = r
                 self.perfiles = p
+                self.arranqueSinItems = sinItems
                 self.buscandoArranque = false
                 self.arranqueBuscado = true
             }
@@ -528,12 +558,19 @@ final class Store: ObservableObject {
     /// Agentes y servicios: el plist va a la Papelera (se detiene antes). Ítems de inicio: se quitan de la lista.
     func borrarArranque(_ e: ElementoArranque) {
         if e.tipo == .itemInicio {
-            if e.activo && !ItemsInicio.borrar(e.etiqueta) {
-                mensaje = Mensaje(titulo: "No se pudo quitar", texto: "macOS no dejó quitar «\(e.etiqueta)» (revisa el permiso de Automatización para Eventos del Sistema).")
-                return
+            cambiandoArranque.insert(e.id)
+            cola.async {
+                let ok = !e.activo || ItemsInicio.borrar(e.etiqueta, ruta: e.rutaItem ?? e.url.path)
+                DispatchQueue.main.async {
+                    self.cambiandoArranque.remove(e.id)
+                    guard ok else {
+                        self.mensaje = Mensaje(titulo: "No se pudo quitar", texto: "macOS no dejó quitar «\(e.etiqueta)» (revisa el permiso de Automatización para Eventos del Sistema).")
+                        return
+                    }
+                    Arranque.olvidar(e.url.path)
+                    self.arranque.removeAll { $0.id == e.id }
+                }
             }
-            Arranque.olvidar(e.url.path)
-            arranque.removeAll { $0.id == e.id }
             return
         }
         borrando = true
@@ -580,6 +617,7 @@ final class Store: ObservableObject {
             Log.write("reparar \(r.rawValue): \(ok ? "bien" : "no")")
             DispatchQueue.main.async {
                 self.reparando = nil
+                self.salirSiToca()
                 self.mensaje = Mensaje(titulo: ok ? "Hecho" : "No se ha hecho", texto: texto)
             }
         }
@@ -601,8 +639,15 @@ final class Store: ObservableObject {
 
     func pedirConfirmacion(_ m: Modo) {
         modoConfirmacion = m
+        enICloud = seleccionados(m).filter { r in
+            r.categoria == .icloud || (r.esArchivo && !r.deRoot
+                && (try? r.url.resourceValues(forKeys: [.isUbiquitousItemKey]))?.isUbiquitousItem == true)
+        }.count
         confirmando = true
     }
+
+    /// Cuántos de los marcados están en iCloud (también Escritorio y Documentos si se sincronizan).
+    private var enICloud = 0
 
     private var restableciendo: Bool { modoConfirmacion == .apps && accion == .restablecer }
 
@@ -612,25 +657,30 @@ final class Store: ObservableObject {
             return varias ? "¿Restablecer \(seleccionadas.count) apps?" : "¿Restablecer \(appActual?.nombreVisible ?? "la app")?"
         }
         if modoConfirmacion == .apps && varias { return "¿Desinstalar \(seleccionadas.count) apps?" }
+        if seleccionados(modoConfirmacion).contains(where: { !$0.esArchivo }) { return n == 1 ? "¿Quitar 1 elemento?" : "¿Quitar \(n) elementos?" }
         return n == 1 ? "¿Mover 1 elemento a la Papelera?" : "¿Mover \(n) elementos a la Papelera?"
     }
 
     var textoConfirmacion: String {
         let sel = seleccionados(modoConfirmacion)
         let total = sel.reduce(Int64(0)) { $0 + $1.tamano }
-        var t = sel.count == 1 ? "Se moverá a la Papelera 1 elemento (\(Formato.tamano(total))). Podrás recuperarlo desde la Papelera o desde el Historial."
-            : "Se moverán a la Papelera \(sel.count) elementos (\(Formato.tamano(total))). Podrás recuperarlos desde la Papelera o desde el Historial."
-        if restableciendo {
-            t = "Se moverán a la Papelera \(sel.count) elementos con sus datos y ajustes (\(Formato.tamano(total))). Las apps se quedan instaladas y se abrirán como recién instaladas."
+        let archivos = sel.filter(\.esArchivo).count
+        var t = archivos == 0 ? ""
+            : archivos == 1 ? "Se moverá a la Papelera 1 elemento (\(Formato.tamano(total))). Podrás recuperarlo desde la Papelera o desde el Historial."
+            : "Se moverán a la Papelera \(archivos) elementos (\(Formato.tamano(total))). Podrás recuperarlos desde la Papelera o desde el Historial."
+        if restableciendo && archivos > 0 {
+            t = "Se moverán a la Papelera \(archivos) elementos con sus datos y ajustes (\(Formato.tamano(total))). Las apps se quedan instaladas y se abrirán como recién instaladas."
         }
+        let fijos = Self.sinVuelta(sel)
+        if !fijos.isEmpty { t += (t.isEmpty ? "" : "\n\n") + "Esto no pasa por la Papelera y no se puede devolver: \(fijos)." }
         if modoConfirmacion == .apps {
-            let abiertas = appsSeleccionadas.filter { !NSRunningApplication.runningApplications(withBundleIdentifier: $0.bundleID).isEmpty }
+            let abiertas = appsSeleccionadas.filter { !Borrador.abiertas($0).isEmpty }
             if !abiertas.isEmpty && (restableciendo || sel.contains(where: { $0.categoria == .app })) {
                 t += "\n\nSe cerrarán antes: \(abiertas.map(\.nombreVisible).joined(separator: ", "))."
             }
         }
-        if sel.contains(where: { $0.aviso != nil && $0.categoria == .icloud }) {
-            t += "\n\nHas marcado datos de iCloud: se borrarán en todos tus dispositivos."
+        if enICloud > 0 {
+            t += "\n\n\(enICloud == 1 ? "1 elemento está" : "\(enICloud) elementos están") en iCloud: \(enICloud == 1 ? "desaparecerá" : "desaparecerán") de todos tus dispositivos."
         }
         if sel.contains(where: { $0.requiereAdmin || $0.recibo != nil || $0.deRoot }) {
             t += "\n\nAlgunos archivos son del sistema: macOS te pedirá la contraseña una sola vez."
@@ -638,7 +688,22 @@ final class Store: ObservableObject {
         return t
     }
 
+    /// «2 contraseñas del llavero, los permisos de privacidad…»: lo marcado que no es un archivo.
+    static func sinVuelta(_ l: [Resto]) -> String {
+        var p: [String] = []
+        let claves = l.filter { $0.llavero != nil }.count, inicio = l.filter { $0.itemInicio != nil }.count, recibos = l.filter { $0.recibo != nil }.count
+        if claves > 0 { p.append(claves == 1 ? "1 contraseña del llavero" : "\(claves) contraseñas del llavero") }
+        if l.contains(where: { !$0.tcc.isEmpty }) { p.append("los permisos de privacidad") }
+        if recibos > 0 { p.append(recibos == 1 ? "1 recibo de instalación" : "\(recibos) recibos de instalación") }
+        if inicio > 0 { p.append(inicio == 1 ? "1 ítem de inicio" : "\(inicio) ítems de inicio") }
+        return p.joined(separator: ", ")
+    }
+
     func borrarConfirmado() {
+        if case .instalando = Actualizador.shared.estado {
+            mensaje = Mensaje(titulo: "Sweeep se está actualizando", texto: "Se va a cerrar en un momento. Vuelve a intentarlo cuando se abra de nuevo.")
+            return
+        }
         let m = modoConfirmacion
         let sel = seleccionados(m)
         guard !sel.isEmpty else { return }
@@ -657,24 +722,30 @@ final class Store: ObservableObject {
     }
 
     private func terminarBorrado(_ r: Borrador.Resultado, modo m: Modo, nombre: String) {
-        borrando = false
+        defer { borrando = false }
         let bytes = r.movidos.reduce(Int64(0)) { $0 + $1.tamano }
         if !r.movidos.isEmpty {
-            historial.append(EntradaHistorial(fecha: Date(), app: nombre, elementos: r.movidos.map { $0.titulo ?? $0.id },
-                                              bytes: bytes, destinos: r.destinos, restaurado: false))
+            historial.append(EntradaHistorial(fecha: Date(), app: nombre, elementos: r.movidos.map { $0.esArchivo ? $0.url.path : ($0.titulo ?? $0.id) },
+                                              bytes: bytes, destinos: r.destinos, restaurado: false, inodos: r.inodos))
             guardarHistorial()
         }
 
-        var texto = r.movidos.count == 1
+        let archivos = r.movidos.filter(\.esArchivo).count
+        var texto = archivos == 1
             ? "Se ha movido 1 elemento a la Papelera (\(Formato.tamano(bytes)))."
-            : "Se han movido \(r.movidos.count) elementos a la Papelera (\(Formato.tamano(bytes)))."
+            : "Se han movido \(archivos) elementos a la Papelera (\(Formato.tamano(bytes)))."
+        let fijos = Self.sinVuelta(r.movidos)
+        if !fijos.isEmpty { texto = archivos == 0 ? "Se ha quitado: \(fijos)." : texto + "\nTambién se ha quitado: \(fijos)." }
+        if r.nada { texto = r.cancelado ? "No se ha tocado nada: para mover la app hace falta la contraseña de administrador y la cancelaste." : "No se ha tocado nada: no se pudo obtener permiso de administrador para mover la app." }
         if r.dock { texto += "\nTambién se ha quitado del Dock." }
-        if !r.fallos.isEmpty && !r.cancelado {
+        if r.nada {
+            // Ya está dicho todo.
+        } else if !r.fallos.isEmpty && !r.cancelado {
             texto += "\n\nNo se pudieron mover \(r.fallos.count):"
             for (resto, e) in r.fallos.prefix(6) { texto += "\n• \(resto.titulo ?? resto.url.lastPathComponent): \(e)" }
             if r.fallos.count > 6 { texto += "\n…" }
         } else if r.cancelado {
-            texto += "\n\nLos \(r.fallos.count) archivos del sistema no se han tocado porque cancelaste la contraseña."
+            texto += "\n\n\(r.fallos.count == 1 ? "1 elemento no se ha tocado" : "\(r.fallos.count) elementos no se han tocado") porque cancelaste la contraseña."
         }
         mensaje = Mensaje(titulo: r.fallos.isEmpty ? "Hecho" : "Terminado con avisos", texto: texto)
 
@@ -705,14 +776,14 @@ final class Store: ObservableObject {
 
     func sePuedeRestaurar(_ e: EntradaHistorial) -> Bool {
         guard e.restaurado != true, let d = e.destinos, !d.isEmpty else { return false }
-        return d.values.contains { (try? FileManager.default.attributesOfItem(atPath: $0)) != nil }
+        return d.contains { Borrador.sigue($0.value, inodo: e.inodos?[$0.key]) }
     }
 
     func restaurar(_ e: EntradaHistorial) {
         guard let d = e.destinos else { return }
         borrando = true
         cola.async {
-            let r = Borrador.restaurar(d)
+            let r = Borrador.restaurar(d, inodos: e.inodos ?? [:])
             DispatchQueue.main.async {
                 self.borrando = false
                 if let i = self.historial.firstIndex(where: { $0.id == e.id }), r.devueltos > 0 {
@@ -755,10 +826,16 @@ final class Store: ObservableObject {
     }
 
     private func cargarHistorial() {
-        guard let d = try? Data(contentsOf: urlHistorial) else { return }
+        guard FileManager.default.fileExists(atPath: urlHistorial.path) else { return }
         let dec = JSONDecoder()
         dec.dateDecodingStrategy = .iso8601
-        historial = (try? dec.decode([EntradaHistorial].self, from: d)) ?? []
+        do { historial = try dec.decode([EntradaHistorial].self, from: Data(contentsOf: urlHistorial)) }
+        catch {
+            // Se aparta en vez de sobrescribirlo con el siguiente borrado.
+            let aparte = urlHistorial.deletingLastPathComponent().appendingPathComponent("historial-ilegible-\(Int(Date().timeIntervalSince1970)).json")
+            try? FileManager.default.moveItem(at: urlHistorial, to: aparte)
+            Log.write("historial ilegible, apartado en \(aparte.lastPathComponent): \(error)")
+        }
     }
 
     private func guardarHistorial() {
@@ -766,7 +843,7 @@ final class Store: ObservableObject {
         let enc = JSONEncoder()
         enc.dateEncodingStrategy = .iso8601
         enc.outputFormatting = .prettyPrinted
-        if let d = try? enc.encode(historial) { try? d.write(to: urlHistorial) }
+        do { try enc.encode(historial).write(to: urlHistorial, options: .atomic) } catch { Log.write("historial: no se pudo guardar (\(error.localizedDescription))") }
     }
 
     func borrarHistorial() {

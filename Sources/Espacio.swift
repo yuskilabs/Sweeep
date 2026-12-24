@@ -316,6 +316,10 @@ final class EspacioStore: ObservableObject {
 
     /// Después de borrar: quita del árbol lo que ya no está.
     func quitar(_ rutas: Set<String>) {
+        // Si se ha movido la carpeta que se está viendo, se sube a la primera que sigue ahí.
+        if let a = actual, rutas.contains(where: { a.ruta == $0 || a.ruta.hasPrefix($0 + "/") }) {
+            actual = camino.last { n in !rutas.contains { n.ruta == $0 || n.ruta.hasPrefix($0 + "/") } } ?? raiz
+        }
         for r in rutas {
             guard let n = marcados[r] ?? grandes.first(where: { $0.ruta == r }) else { continue }
             n.quitar()

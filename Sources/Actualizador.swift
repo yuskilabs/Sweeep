@@ -124,7 +124,7 @@ enum Actualizacion {
     static func abrir(_ app: URL, alTerminar pid: Int32) throws {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
-        p.arguments = ["-c", "n=0; while /bin/kill -0 \"$1\" 2>/dev/null && [ $n -lt 150 ]; do /bin/sleep 0.2; n=$((n+1)); done; /usr/bin/open \"$2\"",
+        p.arguments = ["-c", "n=0; while /bin/kill -0 \"$1\" 2>/dev/null && [ $n -lt 3000 ]; do /bin/sleep 0.2; n=$((n+1)); done; /usr/bin/open \"$2\"",
                        "sh", String(pid), app.path]
         try p.run()
     }

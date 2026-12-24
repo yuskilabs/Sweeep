@@ -49,6 +49,14 @@ Desinstalador y limpiador sencillo para macOS. Borra una app y **todos** sus res
 
 No se queda en segundo plano ni vigila la Papelera: la abres cuando quieres desinstalar algo.
 
+## Cómo evita borrar de más
+
+- Lo que otra app también usa sale como **Compartido** y sin marcar, aunque esa app esté en un disco que ahora no está conectado.
+- Las apps de macOS no se pueden desinstalar ni restablecer.
+- Si la app necesita contraseña y la cancelas, no se toca nada.
+- Si algo está en iCloud, avisa antes de que desaparezca de todos tus dispositivos.
+- Lo que no pasa por la Papelera (contraseñas del llavero, permisos, recibos e ítems de inicio) se dice aparte en la confirmación.
+
 ## Requisitos
 
 - Mac con Apple Silicon y macOS 13 o posterior.

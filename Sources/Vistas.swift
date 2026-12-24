@@ -1014,7 +1014,7 @@ struct VistaLimpieza: View {
                     Spacer()
                     Image(systemName: "sparkles").font(.system(size: 46)).foregroundStyle(.secondary)
                     Text("Pulsa «Buscar» para ver cuánto espacio puedes recuperar.").foregroundStyle(.secondary)
-                    Text("Las cachés se vuelven a crear solas cuando la app las necesita. Las de apps abiertas y los instaladores de apps que no encuentro salen sin marcar.")
+                    Text("Las cachés se vuelven a crear solas cuando la app las necesita. Las copias del iPhone, los adjuntos de Mail y los instaladores que no reconozco salen sin marcar.")
                         .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 440)
                     Spacer()
                 }
@@ -1079,7 +1079,7 @@ struct FilaHistorial: View {
         let e = entrada
         let restaurable = store.sePuedeRestaurar(e)
         return DisclosureGroup {
-            ForEach(e.elementos, id: \.self) { p in
+            ForEach(Array(e.elementos.enumerated()), id: \.offset) { _, p in
                 Text(p.hasPrefix("/") ? Formato.ruta(URL(fileURLWithPath: p)) : p)
                     .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
             }
@@ -1090,7 +1090,7 @@ struct FilaHistorial: View {
                     Text(Formato.fecha.string(from: e.fecha)).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Text("\(e.elementos.count) elementos · \(Formato.tamano(e.bytes))")
+                Text("\(e.elementos.count) \(e.elementos.count == 1 ? "elemento" : "elementos") · \(Formato.tamano(e.bytes))")
                     .monospacedDigit().foregroundStyle(.secondary)
                 if e.restaurado == true {
                     Label("Devuelto", systemImage: "checkmark.circle.fill")
@@ -1143,6 +1143,16 @@ struct VistaArranque: View {
             }
             .padding(16)
             Divider()
+            if store.arranqueSinItems && !store.buscandoArranque {
+                HStack {
+                    Label(ItemsInicio.sinPermiso, systemImage: "exclamationmark.triangle").font(.callout)
+                    Spacer()
+                    Button("Abrir Ajustes") { if let u = URL(string: ItemsInicio.ajustesPermiso) { NSWorkspace.shared.open(u) } }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                Divider()
+            }
             if store.buscandoArranque || !store.arranqueBuscado {
                 Spacer()
                 ProgressView("Buscando agentes, servicios e ítems de inicio…")

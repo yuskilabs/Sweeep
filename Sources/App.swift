@@ -58,6 +58,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        Store.shared.puedeSalir() ? .terminateNow : .terminateCancel
+    }
+
     func applicationDidBecomeActive(_ notification: Notification) {
         Store.shared.comprobarAcceso()
         Actualizador.shared.buscarSiToca()
