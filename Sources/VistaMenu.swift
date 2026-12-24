@@ -173,7 +173,7 @@ struct ColumnaApps: View {
                     }
                     .pickerStyle(.inline)
                 } label: {
-                    Text(store.filtro == .todas ? "\(store.appsFiltradas.count) apps" : store.filtro.titulo)
+                    Text(store.filtro == .todas ? "\(store.appsFiltradas.count) \(store.appsFiltradas.count == 1 ? "app" : "apps")" : store.filtro.titulo)
                 }
                 .foregroundColor(store.filtro == .todas ? .secondary : .turquesa)
                 .help("Filtrar: apps solo para Intel, sin usar o duplicadas")

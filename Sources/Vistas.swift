@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 import QuickLook
 
 extension Color {
-    /// Color de acento (el azul del remolino). Se llama «turquesa» por herencia de SinRastro.
+    /// Color de acento (el azul del remolino). Se llama «turquesa» porque la primera marca era de ese color.
     static let turquesa = Color(red: 0.04, green: 0.52, blue: 1.0)
     static let marcaAzulOscuro = Color(red: 0.12, green: 0.28, blue: 0.84)
     static let marcaAzul = Color(red: 0.04, green: 0.52, blue: 1.0)

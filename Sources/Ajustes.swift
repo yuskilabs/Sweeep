@@ -35,7 +35,6 @@ final class Ajustes: ObservableObject {
     @Published var actualizandoHomebrew = false
 
     init() {
-        Migracion.desdeSinRastro()
         func leer(_ k: String, _ def: Bool) -> Bool { d.object(forKey: k) == nil ? def : d.bool(forKey: k) }
         menuFinder = leer("menuFinder", true)
         quitarDelDock = leer("quitarDelDock", true)
