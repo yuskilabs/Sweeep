@@ -313,7 +313,7 @@ struct VistaCopias: View {
     }
 
     private func detalle(_ e: Copias.Elemento, _ excluido: Bool) -> String {
-        var p = [e.tipo.titulo]
+        var p = [Formato.ruta(e.url.deletingLastPathComponent())]
         if excluido { p.append("está en tus Exclusiones") }
         else if e.compartido { p.append("compartido con otras apps") }
         else if !guardando { p.append(e.existe ? "sustituye a lo que hay ahora" : "ahora no está") }

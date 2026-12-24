@@ -194,7 +194,7 @@ enum Copias {
         guard fm.createFile(atPath: parcial.path, contents: nil, attributes: [.posixPermissions: 0o600]) else {
             throw Fallo("No se puede escribir en esa carpeta. Elige otra.")
         }
-        try tar(["-czf", parcial.path, "-C", temporal.path, nombreManifiesto, "-C", home, "-X", fuera.path, "--null", "-T", lista.path],
+        try tar(["-czf", parcial.path, "-X", fuera.path, "--null", "-T", lista.path, "-C", temporal.path, nombreManifiesto, "-C", home],
                 en: temporal, control: control) {
             avance("Guardando… \(Formato.tamano(tamano(parcial.path))) escritos")
         }

@@ -459,6 +459,7 @@ struct Cabecera: View {
                         .disabled(store.analizando)
                     }
                     .controlSize(.small)
+                    .fixedSize()
                 }
             }
             .padding(16)
