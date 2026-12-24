@@ -40,230 +40,27 @@ struct Marca: View {
     }
 }
 
-struct ContentView: View {
-    @EnvironmentObject var store: Store
-
-    var body: some View {
-        NavigationSplitView {
-            BarraLateral()
-                .navigationSplitViewColumnWidth(min: 340, ideal: 360, max: 420)
-        } detail: {
-            VStack(spacing: 0) {
-                if !store.accesoTotal { AvisoAcceso() }
-                switch store.modo {
-                case .resumen: VistaResumen()
-                case .apps: DetalleApp()
-                case .huerfanos: VistaHuerfanos()
-                case .limpieza: VistaLimpieza()
-                case .arranque: VistaArranque()
-                case .espacio: VistaEspacio()
-                case .actualizaciones: VistaNovedades()
-                case .extensiones: VistaExtensiones()
-                case .historial: VistaHistorial()
-                }
-            }
-            .frame(minWidth: 600)
-            .navigationTitle("")
-        }
-        .onDrop(of: [UTType.fileURL], isTargeted: nil) { providers in
-            store.recibirArrastre(providers)
-        }
-        .confirmationDialog(store.tituloConfirmacion,
-                            isPresented: $store.confirmando,
-                            titleVisibility: .visible) {
-            Button(store.accion == .restablecer && store.modo == .apps ? "Restablecer" : "Mover a la Papelera",
-                   role: .destructive) { store.borrarConfirmado() }
-            if store.ofrecerCopia {
-                // La hoja no puede salir hasta que se cierre este aviso.
-                Button("Guardar antes una copia…") {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { CopiasStore.shared.prepararGuardar(luegoBorrar: true) }
-                }
-            }
-            Button("Cancelar", role: .cancel) {}
-        } message: {
-            Text(store.textoConfirmacion)
-        }
-        .modifier(HojaCopias())
-        .alert(store.mensaje?.titulo ?? "",
-               isPresented: Binding(get: { store.mensaje != nil }, set: { if !$0 { store.mensaje = nil } })) {
-            Button("Aceptar") { store.mensaje = nil }
-        } message: {
-            Text(store.mensaje?.texto ?? "")
-        }
-        .frame(minWidth: 960, minHeight: 560)
-    }
-}
-
-// MARK: - Barra lateral
-
-struct BarraLateral: View {
-    @EnvironmentObject var store: Store
-    @EnvironmentObject var ajustes: Ajustes   // el filtro depende del plazo de «sin usar»
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Marca()
-                Spacer()
-            }
-            .padding(.horizontal, 14)
-            .padding(.top, 4)
-            .padding(.bottom, 8)
-
-            SelectorModo()
-            .padding(.horizontal, 10)
-            .padding(.bottom, 8)
-
-            if store.modo == .apps {
-                HStack(spacing: 6) {
-                    CampoBusqueda()
-                    Picker("", selection: $store.orden) {
-                        ForEach(Store.Orden.allCases) { o in Text(o.rawValue).tag(o) }
-                    }
-                    .labelsHidden()
-                    .frame(width: 112)
-                    .help("Ordenar la lista")
-                    Menu {
-                        Picker("Mostrar", selection: $store.filtro) {
-                            ForEach(Store.Filtro.allCases) { f in Text(f.titulo).tag(f) }
-                        }
-                        .pickerStyle(.inline)
-                    } label: {
-                        Image(systemName: store.filtro == .todas ? "line.3.horizontal.decrease.circle"
-                                                                 : "line.3.horizontal.decrease.circle.fill")
-                    }
-                    .menuStyle(.borderlessButton)
-                    .menuIndicator(.hidden)
-                    .fixedSize()
-                    .foregroundColor(store.filtro == .todas ? .secondary : .turquesa)
-                    .help("Filtrar: apps solo para Intel, sin usar o duplicadas")
-                }
-                .padding(.horizontal, 10)
-                .padding(.bottom, 6)
-                if store.cargandoApps {
-                    Spacer()
-                    ProgressView("Leyendo apps…")
-                    Spacer()
-                } else {
-                    List(selection: $store.seleccionadas) {
-                        ForEach(store.appsFiltradas) { a in
-                            FilaApp(app: a, orden: store.orden)
-                                .tag(a.id)
-                                .contextMenu {
-                                    Button("Mostrar en el Finder") { NSWorkspace.shared.activateFileViewerSelecting([a.url]) }
-                                }
-                        }
-                    }
-                    .listStyle(.sidebar)
-                }
-                Text(store.completandoApps ? "Calculando tamaños y uso…"
-                     : store.calculandoDatos && store.orden == .total ? "Calculando lo que ocupan los datos…"
-                     : store.filtro != .todas ? store.resumenFiltro
-                     : "⌘ clic para elegir varias. También puedes arrastrar apps aquí o al Dock.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 10)
-                    .padding(.top, 6)
-            } else if store.modo == .resumen {
-                TextoLateral(icono: "wand.and.stars",
-                             texto: "Un vistazo a todo el Mac: qué puedes limpiar, qué apps no usas y cuáles se han quedado atrás.")
-            } else if store.modo == .limpieza {
-                TextoLateral(icono: "sparkles",
-                             texto: "Cachés y registros de tus apps, herramientas de desarrollo e IA, instaladores y descargas a medias. No toca ajustes ni datos.")
-            } else if store.modo == .espacio {
-                TextoLateral(icono: "chart.bar.xaxis",
-                             texto: "Las cachés vuelven a crecer. Lo que de verdad libera espacio son las carpetas y los archivos grandes que ya no usas.")
-            } else if store.modo == .actualizaciones {
-                TextoLateral(icono: "arrow.down.app",
-                             texto: "Las apps que no se actualizan solas se quedan con fallos ya corregidos. Aquí ves cuáles y dónde actualizarlas.")
-            } else if store.modo == .extensiones {
-                TextoLateral(icono: "puzzlepiece.extension",
-                             texto: "Complementos que las apps añaden a macOS y extensiones de tus navegadores. Las de navegador solo se enseñan.")
-            } else if store.modo == .arranque {
-                TextoLateral(icono: "power",
-                             texto: "Agentes, servicios e ítems de inicio de otras apps. Puedes desactivarlos sin borrarlos, verlos en el Finder o mandarlos a la Papelera.")
-            } else if store.modo == .huerfanos {
-                TextoLateral(icono: "questionmark.folder",
-                             texto: "Busca restos de apps que ya no están instaladas, por ejemplo las que borraste arrastrándolas a la Papelera.")
-            } else {
-                TextoLateral(icono: "clock.arrow.circlepath",
-                             texto: "Lo que Sweeep ha movido a la Papelera. Mientras no la vacíes, puedes devolverlo a su sitio.")
-            }
-            AvisoActualizacion()
-            BotonAjustes()
-                .padding(10)
-        }
-    }
-}
-
-/// Aviso de versión nueva, al pie de la barra lateral.
-struct AvisoActualizacion: View {
-    @ObservedObject var act = Actualizador.shared
-    @EnvironmentObject var store: Store
-
-    var body: some View {
-        switch act.estado {
-        case .disponible(let v):
-            HStack(spacing: 8) {
-                Image(systemName: "arrow.down.circle.fill").foregroundColor(.turquesa)
-                Text("Sweeep \(v) disponible").font(.callout).lineLimit(1)
-                Spacer()
-                Button("Actualizar") { act.instalar(v) }
-                    .controlSize(.small)
-                    .disabled(store.borrando)
-                    .help("Descarga la versión nueva, comprueba su firma y vuelve a abrir Sweeep. La anterior va a la Papelera.")
-            }
-            .padding(.horizontal, 14)
-            .padding(.top, 8)
-        case .instalando(let v):
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small)
-                Text("Instalando Sweeep \(v)…").font(.callout)
-                Spacer()
-            }
-            .padding(.horizontal, 14)
-            .padding(.top, 8)
-        default: EmptyView()
-        }
-    }
-}
-
-/// Las pestañas, en filas de tres.
-struct SelectorModo: View {
-    @EnvironmentObject var store: Store
-
-    var body: some View {
-        let columnas = Array(repeating: GridItem(.flexible(), spacing: 4), count: 3)
-        LazyVGrid(columns: columnas, spacing: 4) {
-            ForEach(Store.Modo.allCases) { m in
-                let activo = store.modo == m
-                Button { store.modo = m } label: {
-                    Text(m.rawValue)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 4)
-                        .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(activo ? Color.turquesa : Color.primary.opacity(0.07)))
-                        .foregroundColor(activo ? .white : .primary)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(activo ? .isSelected : [])
-            }
-        }
-    }
-}
-
 /// Buscador de apps. ⌘F pone el cursor aquí.
 struct CampoBusqueda: View {
     @EnvironmentObject var store: Store
     @FocusState private var enfocado: Bool
 
     var body: some View {
-        TextField("Buscar app (⌘F)", text: $store.busqueda)
-            .textFieldStyle(.roundedBorder)
-            .focused($enfocado)
+        HStack(spacing: 7) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField("Buscar app (⌘F)", text: $store.busqueda)
+                .textFieldStyle(.plain)
+                .focused($enfocado)
+            if !store.busqueda.isEmpty {
+                Button { store.busqueda = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                    .buttonStyle(.plain)
+                    .help("Borrar la búsqueda")
+            }
+        }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.primary.opacity(0.07)))
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(enfocado ? Color.turquesa.opacity(0.7) : .clear, lineWidth: 1.5))
             .onChange(of: store.pedirFocoBusqueda) { _ in enfocar() }
             .onAppear { if store.focoPendiente { enfocar() } }
     }
@@ -282,7 +79,7 @@ struct FilaApp: View {
     var body: some View {
         HStack(spacing: 9) {
             IconoArchivo(app.url.path)
-                .frame(width: 26, height: 26)
+                .frame(width: 32, height: 32)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
                     Text(app.nombreVisible).lineLimit(1)
@@ -305,61 +102,28 @@ struct FilaApp: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                } else if orden != .nombre || store.filtro == .olvidadas {
-                    Text(detalle)
-                        .font(.caption2)
+                } else {
+                    Text(Formato.uso(app.ultimoUso))
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
             }
+            Spacer(minLength: 4)
+            Text((orden == .total ? app.tamanoTotal : app.tamano).map { Formato.tamano($0) } ?? "")
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .fixedSize()
         }
-        .padding(.vertical, 1)
+        .padding(.vertical, 3)
+        .help(orden == .total ? detalle : "")
     }
 
     var copias: [AppInfo] { store.otrasCopias(app) }
 
     var detalle: String {
-        let t = app.tamano.map { Formato.tamano($0) } ?? "…"
-        if orden == .total {
-            let d = app.tamanoDatos.map { Formato.tamano($0) } ?? "…"
-            return "\(app.tamanoTotal.map { Formato.tamano($0) } ?? "…") en total · app \(t) + datos \(d)"
-        }
-        return orden == .tamano ? "\(t) · \(Formato.uso(app.ultimoUso))" : "\(Formato.uso(app.ultimoUso)) · \(t)"
-    }
-}
-
-struct BotonAjustes: View {
-    var body: some View {
-        Group {
-            if #available(macOS 14.0, *) {
-                SettingsLink {
-                    Label("Ajustes", systemImage: "gearshape")
-                        .frame(maxWidth: .infinity)
-                }
-            } else {
-                Button {
-                    NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
-                } label: {
-                    Label("Ajustes", systemImage: "gearshape")
-                        .frame(maxWidth: .infinity)
-                }
-            }
-        }
-        .controlSize(.large)
-    }
-}
-
-struct TextoLateral: View {
-    let icono: String
-    let texto: String
-    var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: icono).font(.system(size: 30)).foregroundStyle(.secondary)
-            Text(texto).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
-            Spacer()
-        }
-        .padding(16)
-        .padding(.top, 20)
+        "App \(app.tamano.map { Formato.tamano($0) } ?? "…") + datos \(app.tamanoDatos.map { Formato.tamano($0) } ?? "…")"
     }
 }
 
@@ -368,16 +132,13 @@ struct TextoLateral: View {
 struct AvisoAcceso: View {
     @EnvironmentObject var store: Store
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "exclamationmark.lock.fill").foregroundColor(.orange)
-            Text("Sin **Acceso total al disco** no puedo ver los contenedores ni los datos protegidos de otras apps.")
-                .font(.callout)
-            Spacer()
+        Franja(icono: "exclamationmark.lock.fill", color: .orange,
+               texto: "Sin **Acceso total al disco** no puedo ver los contenedores ni los datos protegidos de otras apps.") {
             Button("Abrir Ajustes") { store.abrirAjustesAcceso() }
             Button("Comprobar") { store.comprobarAcceso() }
         }
-        .padding(10)
-        .background(Color.orange.opacity(0.12))
+        .padding(.top, Medidas.arriba)
+        .padding(.bottom, -16)
     }
 }
 
@@ -392,15 +153,11 @@ struct DetalleApp: View {
         } else {
             VStack(spacing: 0) {
                 Cabecera()
-                Divider()
                 if store.analizando {
-                    Spacer()
-                    ProgressView(store.varias ? "Buscando restos de \(store.seleccionadas.count) apps…" : "Buscando restos…")
-                    Spacer()
+                    Buscando(texto: store.varias ? "Buscando restos de \(store.seleccionadas.count) apps…" : "Buscando restos…")
                 } else {
-                    ListaRestos(restos: store.restosVisibles, marcados: $store.marcados, porDueno: store.varias)
+                    ListaRestos(restos: store.restosVisibles, marcados: $store.marcados, porDueno: store.varias) { AvisosApp() }
                 }
-                Divider()
                 BarraAccion(restos: store.restosVisibles, marcados: $store.marcados, modo: .apps)
             }
         }
@@ -411,104 +168,89 @@ struct Cabecera: View {
     @EnvironmentObject var store: Store
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .center, spacing: 14) {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center, spacing: 15) {
                 if let app = store.appActual {
                     IconoArchivo(app.url.path)
-                        .frame(width: 56, height: 56)
+                        .frame(width: 64, height: 64)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(app.nombreVisible).font(.title2.bold())
+                        Text(app.nombreVisible).font(.title.bold()).lineLimit(1)
                         Text(app.version.isEmpty ? app.bundleID : "Versión \(app.version) · \(app.bundleID)")
-                            .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
-                        Text(lineaExtra(app)).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                            .font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                        Text(lineaExtra(app)).font(.caption).foregroundStyle(.secondary).lineLimit(1).textSelection(.enabled)
                     }
                 } else {
-                    HStack(spacing: -14) {
-                        ForEach(store.appsSeleccionadas.prefix(6)) { a in
-                            IconoArchivo(a.url.path).frame(width: 46, height: 46)
+                    HStack(spacing: -16) {
+                        ForEach(store.appsSeleccionadas.prefix(5)) { a in
+                            IconoArchivo(a.url.path).frame(width: 50, height: 50)
                         }
                     }
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("\(store.seleccionadas.count) apps").font(.title2.bold())
+                        Text("\(store.seleccionadas.count) apps").font(.title.bold())
                         Text(store.appsSeleccionadas.map(\.nombreVisible).joined(separator: ", "))
                             .font(.callout).foregroundStyle(.secondary).lineLimit(2)
                     }
                 }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 8) {
-                    Picker("", selection: $store.accion) {
-                        ForEach(Store.Accion.allCases) { a in Text(a.rawValue).tag(a) }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(width: 230)
-                    HStack(spacing: 8) {
-                        if let app = store.appActual {
-                            Button { NSWorkspace.shared.activateFileViewerSelecting([app.url]) } label: {
-                                Label("Mostrar", systemImage: "magnifyingglass")
-                            }
-                            Button { CopiasStore.shared.prepararGuardar() } label: {
-                                Label("Guardar copia…", systemImage: "archivebox")
-                            }
-                            .disabled(!store.sePuedeCopiar)
-                            .help("Guarda sus ajustes y datos en un archivo para restaurarlos más adelante")
-                        }
-                        Button { store.reanalizar() } label: {
-                            Label("Volver a buscar", systemImage: "arrow.clockwise")
-                        }
-                        .disabled(store.analizando)
-                    }
-                    .controlSize(.small)
-                    .fixedSize()
-                }
+                Spacer(minLength: 0)
             }
-            .padding(16)
-            if store.appActual != nil { TarjetaSeguridad(ficha: store.ficha) }
-            if store.accion == .restablecer {
-                HStack(spacing: 8) {
-                    Image(systemName: "arrow.counterclockwise.circle.fill").foregroundColor(.turquesa)
-                    Text("Restablecer borra sus datos y ajustes. La app se queda instalada y se abrirá como recién instalada.")
-                        .font(.callout)
-                    Spacer()
+            HStack(spacing: 8) {
+                Picker("", selection: $store.accion) {
+                    ForEach(Store.Accion.allCases) { a in Text(a.rawValue).tag(a) }
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .background(Color.turquesa.opacity(0.10))
-            }
-            if let app = store.appActual, let otra = store.otrasCopias(app).first {
-                HStack(spacing: 8) {
-                    Image(systemName: "square.on.square").foregroundColor(.turquesa)
-                    Text("Tienes otra copia de esta app en \(Formato.ruta(otra.url))\(otra.version.isEmpty ? "" : " (versión \(otra.version))"). Sus datos y ajustes se quedan sin marcar porque los usa también la otra copia.")
-                        .font(.callout)
-                    Spacer()
-                    Button("Ver la otra") { store.seleccionadas = [otra.id] }
-                        .controlSize(.small)
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                Spacer(minLength: 0)
+                if let app = store.appActual {
+                    Button { CopiasStore.shared.prepararGuardar() } label: { Label("Guardar copia…", systemImage: "archivebox") }
+                        .disabled(!store.sePuedeCopiar)
+                        .help("Guarda sus ajustes y datos en un archivo para restaurarlos más adelante")
+                    Button { NSWorkspace.shared.activateFileViewerSelecting([app.url]) } label: { Label("Mostrar", systemImage: "magnifyingglass") }
+                        .help("Mostrar en el Finder")
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .background(Color.turquesa.opacity(0.10))
-            }
-            if let app = store.appActual, app.arquitectura == .intel {
-                HStack(spacing: 8) {
-                    Image(systemName: "cpu").foregroundColor(.orange)
-                    Text("Esta app solo es para Intel y funciona gracias a Rosetta. Dejará de abrirse a partir de macOS 28: busca si hay versión para Apple Silicon o una alternativa.")
-                        .font(.callout)
-                    Spacer()
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .background(Color.orange.opacity(0.12))
+                Button { store.reanalizar() } label: { Image(systemName: "arrow.clockwise") }
+                    .disabled(store.analizando)
+                    .help("Volver a buscar")
+                    .accessibilityLabel("Volver a buscar")
             }
         }
+        .padding(.horizontal, Medidas.margen)
+        .padding(.top, Medidas.arriba)
+        .padding(.bottom, 14)
     }
 
     func lineaExtra(_ app: AppInfo) -> String {
         var partes: [String] = []
         if let t = app.teamID { partes.append("Team ID \(t)") }
         if let s = app.tamano { partes.append(Formato.tamano(s) + (app.tamanoDatos.map { " + \(Formato.tamano($0)) de datos" } ?? "")) }
-        partes.append(Formato.uso(app.ultimoUso))
+        partes.append(Formato.uso(app.ultimoUso).lowercased())
         if Homebrew.ficha(app) != nil { partes.append("con ficha de Homebrew") }
         return partes.joined(separator: " · ")
+    }
+}
+
+/// Lo que conviene saber de la app antes de borrar. Se desplaza con la lista.
+struct AvisosApp: View {
+    @EnvironmentObject var store: Store
+
+    var body: some View {
+        if store.appActual != nil {
+            TarjetaSeguridad(ficha: store.ficha)
+        }
+        if store.accion == .restablecer {
+            Franja(icono: "arrow.counterclockwise.circle.fill",
+                   texto: "Restablecer borra sus datos y ajustes. La app se queda instalada y se abrirá como recién instalada.")
+        }
+        if let app = store.appActual, let otra = store.otrasCopias(app).first {
+            Franja(icono: "square.on.square",
+                   texto: "Tienes otra copia de esta app en \(Formato.ruta(otra.url))\(otra.version.isEmpty ? "" : " (versión \(otra.version))"). Sus datos y ajustes se quedan sin marcar porque los usa también la otra copia.") {
+                Button("Ver la otra") { store.seleccionadas = [otra.id] }.controlSize(.small)
+            }
+        }
+        if let app = store.appActual, app.arquitectura == .intel {
+            Franja(icono: "cpu", color: .orange,
+                   texto: "Esta app solo es para Intel y funciona gracias a Rosetta. Dejará de abrirse a partir de macOS 28: busca si hay versión para Apple Silicon o una alternativa.")
+        }
     }
 }
 
@@ -585,13 +327,14 @@ struct GrupoRestos: Identifiable {
     var total: Int64 { restos.sinAnidados.reduce(0) { $0 + $1.tamano } }
 }
 
-struct ListaRestos: View {
+struct ListaRestos<Encima: View>: View {
     @EnvironmentObject var store: Store
     let restos: [Resto]
     @Binding var marcados: Set<String>
     let porDueno: Bool
     var ordenTamano = false     // grupos del que más ocupa al que menos
     var ordenGrupos: [String] = []   // orden fijo de los grupos; dentro, del que más ocupa al que menos (Limpieza)
+    @ViewBuilder var encima: Encima  // lo que va antes de los grupos y se desplaza con ellos
 
     var grupos: [GrupoRestos] {
         if porDueno {
@@ -620,31 +363,29 @@ struct ListaRestos: View {
     }
 
     var body: some View {
-        if restos.isEmpty {
-            VStack {
-                Spacer()
-                Text("No hay restos").foregroundStyle(.secondary)
-                Spacer()
+        ListaTarjetas {
+            encima
+            if restos.isEmpty {
+                PantallaVacia(icono: "checkmark", color: .green, titulo: "No hay nada que quitar").frame(height: 300)
             }
-            .frame(maxWidth: .infinity)
-        } else {
-            List {
-                ForEach(grupos) { g in
-                    Section {
-                        ForEach(g.restos) { r in
-                            FilaResto(resto: r, marcado: Binding(
-                                get: { marcados.contains(r.id) },
-                                set: { v in if v { marcados.insert(r.id) } else { marcados.remove(r.id) } }))
-                            .contextMenu { MenuResto(resto: r, marcados: $marcados) }
-                        }
-                    } header: {
-                        CabeceraGrupo(grupo: g, marcados: $marcados)
-                    }
+            ForEach(grupos) { g in
+                CabeceraGrupo(grupo: g, marcados: $marcados).enTarjeta(primera: true, ultima: g.restos.isEmpty)
+                ForEach(g.restos) { r in
+                    FilaResto(resto: r, marcado: Binding(
+                        get: { marcados.contains(r.id) },
+                        set: { v in if v { marcados.insert(r.id) } else { marcados.remove(r.id) } }))
+                        .enTarjeta(ultima: r.id == g.restos.last?.id)
+                        .contextMenu { MenuResto(resto: r, marcados: $marcados) }
                 }
             }
-            .listStyle(.inset)
-            .quickLookPreview($store.vistaRapida)
         }
+        .quickLookPreview($store.vistaRapida)
+    }
+}
+
+extension ListaRestos where Encima == EmptyView {
+    init(restos: [Resto], marcados: Binding<Set<String>>, porDueno: Bool, ordenTamano: Bool = false, ordenGrupos: [String] = []) {
+        self.init(restos: restos, marcados: marcados, porDueno: porDueno, ordenTamano: ordenTamano, ordenGrupos: ordenGrupos) { EmptyView() }
     }
 }
 
@@ -679,7 +420,8 @@ struct CabeceraGrupo: View {
         let borrables = grupo.restos.filter { !$0.soloInfo }
         let todos = !borrables.isEmpty && borrables.allSatisfy { marcados.contains($0.id) }
         return HStack {
-            Label(grupo.titulo, systemImage: grupo.icono)
+            Image(systemName: grupo.icono).foregroundColor(.turquesa).frame(width: 18)
+            Text(grupo.titulo).fontWeight(.semibold)
             Spacer()
             if !borrables.isEmpty {
                 Button(todos ? "Desmarcar" : "Marcar") {
@@ -803,38 +545,6 @@ struct Insignia: View {
 
 // MARK: - Barra inferior
 
-struct BotonMarcar: View {
-    let titulo: String
-    let icono: String
-    let accion: () -> Void
-
-    var body: some View {
-        Button(action: accion) {
-            HStack(spacing: 7) {
-                Image(systemName: icono)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(.turquesa)
-                Text(titulo)
-                    .font(.system(size: 13, weight: .medium))
-                    .lineLimit(1)
-                    .fixedSize()
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color.primary.opacity(0.05))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(Color.primary.opacity(0.10), lineWidth: 1)
-            )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 struct BarraAccion: View {
     @EnvironmentObject var store: Store
     let restos: [Resto]
@@ -854,84 +564,33 @@ struct BarraAccion: View {
         let sel = borrables.filter { marcados.contains($0.id) }.sinAnidados
         let total = sel.reduce(Int64(0)) { $0 + $1.tamano }
         let restablecer = modo == .apps && store.accion == .restablecer
-        let cifra = Font.system(size: corta ? 22 : 28, weight: .bold, design: .rounded)
-        return HStack(spacing: corta ? 8 : 12) {
-            BotonMarcar(titulo: corta ? "Todo" : "Marcar todo", icono: "checkmark.square.fill") {
-                marcados.formUnion(borrables.map(\.id))
-            }
-            .help("Marcar todo")
-            .disabled(borrables.isEmpty)
-            BotonMarcar(titulo: corta ? "Nada" : "Desmarcar todo", icono: "square") {
-                marcados.subtract(borrables.map(\.id))
-            }
-            .help("Desmarcar todo")
-            .disabled(sel.isEmpty)
-            Button { store.copiarLista(restos, marcados: marcados, modo: modo) } label: {
-                let icono = store.listaCopiada ? "checkmark" : "doc.on.doc"
-                if corta { Image(systemName: icono) } else { Label(store.listaCopiada ? "Copiada" : "Copiar lista", systemImage: icono) }
+        return PieAccion(bytes: total,
+                         detalle: corta ? "\(sel.count) de \(borrables.count) marcados" : "\(sel.count) de \(borrables.count) \(borrables.count == 1 ? "elemento" : "elementos") para la Papelera",
+                         boton: restablecer ? "Restablecer" : corta ? "A la Papelera" : "Mover a la Papelera",
+                         icono: restablecer ? "arrow.counterclockwise" : "trash",
+                         color: restablecer ? .turquesa : .red,
+                         desactivado: sel.isEmpty || store.borrando || store.analizando || store.buscandoHuerfanos || store.buscandoLimpieza || store.buscandoExtensiones,
+                         ocupado: store.borrando,
+                         accion: { store.pedirConfirmacion(modo) }) {
+            HStack(spacing: 14) {
+                Button(corta ? "Todo" : "Marcar todo") { marcados.formUnion(borrables.map(\.id)) }
+                    .help("Marcar todo")
+                    .disabled(borrables.allSatisfy { marcados.contains($0.id) })
+                Button(corta ? "Nada" : "Desmarcar todo") { marcados.subtract(borrables.map(\.id)) }
+                    .help("Desmarcar todo")
+                    .disabled(sel.isEmpty)
+                Button { store.copiarLista(restos, marcados: marcados, modo: modo) } label: {
+                    Image(systemName: store.listaCopiada ? "checkmark" : "doc.on.doc")
+                }
+                .help(store.listaCopiada ? "Copiada" : "Copia la lista de restos como texto, con rutas y tamaños")
+                .accessibilityLabel("Copiar lista")
+                .disabled(restos.isEmpty)
             }
             .buttonStyle(.borderless)
-            .help("Copia la lista de restos como texto, con rutas y tamaños")
-            .disabled(restos.isEmpty)
-
-            Spacer(minLength: 0)
-
-            if store.borrando { ProgressView().controlSize(.small) }
-
-            HStack(spacing: corta ? 12 : 18) {
-                VStack(alignment: .trailing, spacing: 0) {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text("\(sel.count)")
-                            .font(cifra)
-                            .monospacedDigit()
-                        Text("de \(borrables.count)")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                    }
-                    Text(sel.count == 1 ? "elemento" : "elementos")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Rectangle()
-                    .fill(Color.secondary.opacity(0.25))
-                    .frame(width: 1, height: 38)
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text(Formato.tamano(total))
-                        .font(cifra)
-                        .monospacedDigit()
-                        .foregroundStyle(LinearGradient(colors: [Color.turquesa, Color.turquesa.opacity(0.7)],
-                                                        startPoint: .top, endPoint: .bottom))
-                    Text("a liberar")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
+            .tint(.turquesa)
             .fixedSize()
-            .padding(.horizontal, corta ? 12 : 18)
-            .padding(.vertical, 8)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color.turquesa.opacity(0.10))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(Color.turquesa.opacity(0.35), lineWidth: 1)
-            )
-
-            Button(role: .destructive) { store.pedirConfirmacion(modo) } label: {
-                Label(restablecer ? "Restablecer" : corta ? "A la Papelera" : "Mover a la Papelera",
-                      systemImage: restablecer ? "arrow.counterclockwise" : "trash")
-                    .lineLimit(1)
-                    .fixedSize()
-                    .padding(.horizontal, 4)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .tint(restablecer ? Color.turquesa : .red)
-            .disabled(sel.isEmpty || store.borrando || store.analizando || store.buscandoHuerfanos || store.buscandoLimpieza || store.buscandoExtensiones)
+            .padding(.trailing, 4)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
     }
 }
 
@@ -942,40 +601,28 @@ struct VistaHuerfanos: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Restos huérfanos").font(.title2.bold())
-                    Text("Archivos, permisos e ítems de inicio de apps que ya no están instaladas en este Mac.")
-                        .font(.callout).foregroundStyle(.secondary)
+            Encabezado(modo: .huerfanos, titulo: "Restos huérfanos",
+                       texto: "Archivos, permisos e ítems de inicio de apps que ya no están instaladas en este Mac.") {
+                if store.huerfanosBuscados {
+                    Button { store.buscarHuerfanos() } label: { Label("Volver a buscar", systemImage: "arrow.clockwise") }
+                        .disabled(store.buscandoHuerfanos || store.cargandoApps)
                 }
-                Spacer()
-                Button { store.buscarHuerfanos() } label: {
-                    Label(store.huerfanosBuscados ? "Volver a buscar" : "Buscar", systemImage: "magnifyingglass")
-                }
-                .controlSize(.large)
-                .disabled(store.buscandoHuerfanos || store.cargandoApps)
             }
-            .padding(16)
-            Divider()
             if store.buscandoHuerfanos {
-                Spacer()
-                ProgressView("Buscando restos huérfanos…")
-                Spacer()
+                Buscando(texto: "Buscando restos huérfanos…")
             } else if !store.huerfanosBuscados {
-                VStack(spacing: 12) {
-                    Spacer()
-                    Image(systemName: "questionmark.folder").font(.system(size: 46)).foregroundStyle(.secondary)
-                    Text("Pulsa «Buscar» para revisar la Librería.").foregroundStyle(.secondary)
-                    Text("Se agrupan por el identificador de la app a la que pertenecían. Revisa la lista antes de borrar.")
-                        .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 420)
-                    Spacer()
+                PantallaVacia(icono: Store.Modo.huerfanos.icono, color: Store.Modo.huerfanos.color,
+                              titulo: "Mira si quedan restos de apps borradas",
+                              texto: "Se agrupan por el identificador de la app a la que pertenecían. Revisa la lista antes de borrar.") {
+                    Button("Buscar") { store.buscarHuerfanos() }
+                        .buttonStyle(.borderedProminent).tint(.turquesa).disabled(store.cargandoApps)
                 }
-                .frame(maxWidth: .infinity)
             } else {
                 ListaRestos(restos: store.huerfanos, marcados: $store.marcadosHuerfanos, porDueno: true)
             }
-            Divider()
-            BarraAccion(restos: store.huerfanos, marcados: $store.marcadosHuerfanos, modo: .huerfanos)
+            if store.huerfanosBuscados && !store.buscandoHuerfanos {
+                BarraAccion(restos: store.huerfanos, marcados: $store.marcadosHuerfanos, modo: .huerfanos)
+            }
         }
     }
 }
@@ -987,13 +634,8 @@ struct VistaLimpieza: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Limpieza").font(.title2.bold())
-                    Text("Cachés, registros, instaladores olvidados y descargas a medias. Lo que cuesta recuperar sale sin marcar.")
-                        .font(.callout).foregroundStyle(.secondary)
-                }
-                Spacer()
+            Encabezado(modo: .limpieza,
+                       texto: "Cachés, registros, instaladores olvidados y descargas a medias. Lo que cuesta recuperar sale sin marcar.") {
                 if store.reparando != nil { ProgressView().controlSize(.small) }
                 Menu {
                     ForEach(Reparacion.allCases) { r in
@@ -1013,43 +655,27 @@ struct VistaLimpieza: View {
                 } message: { r in
                     Text(r.explicacion)
                 }
-                Button { store.buscarLimpieza() } label: {
-                    Label(store.limpiezaBuscada ? "Volver a buscar" : "Buscar", systemImage: "magnifyingglass")
+                if store.limpiezaBuscada {
+                    Button { store.buscarLimpieza() } label: { Label("Volver a buscar", systemImage: "arrow.clockwise") }
+                        .disabled(store.buscandoLimpieza || store.cargandoApps)
                 }
-                .controlSize(.large)
-                .disabled(store.buscandoLimpieza || store.cargandoApps)
             }
-            .padding(16)
-            Divider()
             if store.buscandoLimpieza {
-                Spacer()
-                ProgressView("Calculando cachés, registros e instaladores…")
-                Spacer()
+                Buscando(texto: "Calculando cachés, registros e instaladores…")
             } else if !store.limpiezaBuscada {
-                VStack(spacing: 12) {
-                    Spacer()
-                    Image(systemName: "sparkles").font(.system(size: 46)).foregroundStyle(.secondary)
-                    Text("Pulsa «Buscar» para ver cuánto espacio puedes recuperar.").foregroundStyle(.secondary)
-                    Text("Las cachés se vuelven a crear solas cuando la app las necesita. Las copias del iPhone, los adjuntos de Mail y los instaladores que no reconozco salen sin marcar.")
-                        .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 440)
-                    Spacer()
+                PantallaVacia(icono: Store.Modo.limpieza.icono, color: Store.Modo.limpieza.color,
+                              titulo: "Mira cuánto espacio puedes recuperar",
+                              texto: "Las cachés se vuelven a crear solas cuando la app las necesita. Las copias del iPhone, los adjuntos de Mail y los instaladores que no reconozco salen sin marcar.") {
+                    Button("Buscar") { store.buscarLimpieza() }
+                        .buttonStyle(.borderedProminent).tint(.turquesa).disabled(store.cargandoApps)
                 }
-                .frame(maxWidth: .infinity)
             } else {
                 ListaRestos(restos: store.limpieza, marcados: $store.marcadosLimpieza, porDueno: true, ordenGrupos: Limpieza.grupos)
                 if store.limpieza.contains(where: { $0.abierta }) {
-                    Divider()
-                    Label("Las apps abiertas se limpian sin cerrarlas: no pasa nada, porque vuelven a crear su caché. El espacio se libera del todo cuando las cierres y vacíes la Papelera.",
-                          systemImage: "info.circle")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
+                    NotaPie("Las apps abiertas se limpian sin cerrarlas: no pasa nada, porque vuelven a crear su caché. El espacio se libera del todo cuando las cierres y vacíes la Papelera.")
                 }
+                BarraAccion(restos: store.limpieza, marcados: $store.marcadosLimpieza, modo: .limpieza)
             }
-            Divider()
-            BarraAccion(restos: store.limpieza, marcados: $store.marcadosLimpieza, modo: .limpieza)
         }
     }
 }
@@ -1061,27 +687,22 @@ struct VistaHistorial: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text("Historial").font(.title2.bold())
-                Spacer()
+            Encabezado(modo: .historial, texto: "Lo que has quitado con Sweeep. Mientras siga en la Papelera, puedes devolverlo a su sitio.") {
                 Button {
                     NSWorkspace.shared.open(FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash"))
                 } label: { Label("Abrir la Papelera", systemImage: "trash") }
                 Button("Vaciar historial") { store.borrarHistorial() }
                     .disabled(store.historial.isEmpty)
             }
-            .padding(16)
-            Divider()
             if store.historial.isEmpty {
-                VStack { Spacer(); Text("Todavía no has desinstalado nada con Sweeep.").foregroundStyle(.secondary); Spacer() }
-                    .frame(maxWidth: .infinity)
+                PantallaVacia(icono: Store.Modo.historial.icono, color: Store.Modo.historial.color,
+                              titulo: "Todavía no has quitado nada con Sweeep", texto: "Aquí saldrá cada cosa que muevas a la Papelera.")
             } else {
-                List {
-                    ForEach(Array(store.historial.reversed())) { e in
-                        FilaHistorial(entrada: e)
+                ListaTarjetas {
+                    ForEach(Array(store.historial.reversed().enumerated()), id: \.element.id) { i, e in
+                        FilaHistorial(entrada: e).enTarjeta(primera: i == 0, ultima: i == store.historial.count - 1)
                     }
                 }
-                .listStyle(.inset)
             }
         }
     }
@@ -1144,50 +765,30 @@ struct VistaArranque: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Arranque").font(.title2.bold())
-                    Text("Lo que se abre al iniciar sesión o se queda funcionando en segundo plano. Desactívalo sin borrarlo, o mándalo a la Papelera.")
-                        .font(.callout).foregroundStyle(.secondary)
-                }
-                Spacer()
+            Encabezado(modo: .arranque,
+                       texto: "Lo que se abre al iniciar sesión o se queda funcionando en segundo plano. Desactívalo sin borrarlo, o mándalo a la Papelera.") {
                 Button { store.buscarArranque() } label: {
                     Label("Volver a buscar", systemImage: "arrow.clockwise")
                 }
-                .controlSize(.large)
                 .disabled(store.buscandoArranque || store.cargandoApps)
             }
-            .padding(16)
-            Divider()
             if store.arranqueSinItems && !store.buscandoArranque {
-                HStack {
-                    Label(ItemsInicio.sinPermiso, systemImage: "exclamationmark.triangle").font(.callout)
-                    Spacer()
+                Franja(icono: "exclamationmark.triangle.fill", color: .orange, texto: ItemsInicio.sinPermiso) {
                     Button("Abrir Ajustes") { if let u = URL(string: ItemsInicio.ajustesPermiso) { NSWorkspace.shared.open(u) } }
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                Divider()
             }
             if store.buscandoArranque || !store.arranqueBuscado {
-                Spacer()
-                ProgressView("Buscando agentes, servicios e ítems de inicio…")
-                Spacer()
+                Buscando(texto: "Buscando agentes, servicios e ítems de inicio…")
             } else if store.arranque.isEmpty && store.perfiles.isEmpty {
-                Spacer()
-                Text("No hay nada de otras apps que arranque solo.").foregroundStyle(.secondary)
-                Spacer()
+                PantallaVacia(icono: "checkmark", color: .green, titulo: "No hay nada de otras apps que arranque solo")
             } else {
-                List {
+                ListaTarjetas {
                     ForEach(grupos, id: \.0) { g in
-                        Section {
-                            ForEach(g.1) { e in FilaArranque(e: e) }
-                        } header: {
-                            Label(g.0.titulo, systemImage: g.0.icono)
-                        }
+                        TituloGrupo(titulo: g.0.titulo, icono: g.0.icono).enTarjeta(primera: true)
+                        ForEach(g.1) { e in FilaArranque(e: e).enTarjeta(ultima: e.id == g.1.last?.id) }
                     }
                     if !store.perfiles.isEmpty {
-                        Section {
+                        TituloGrupo(titulo: "Perfiles de configuración (se quitan en Ajustes)", icono: "checkmark.seal").enTarjeta(primera: true)
                             ForEach(store.perfiles) { p in
                                 HStack(spacing: 10) {
                                     Image(systemName: "checkmark.seal").resizable().scaledToFit()
@@ -1205,23 +806,12 @@ struct VistaArranque: View {
                                     }
                                     .controlSize(.small)
                                 }
-                                .padding(.vertical, 2)
+                                .enTarjeta(ultima: p.id == store.perfiles.last?.id)
                             }
-                        } header: {
-                            Label("Perfiles de configuración (se quitan en Ajustes)", systemImage: "checkmark.seal")
-                        }
                     }
                 }
-                .listStyle(.inset)
                 .quickLookPreview($store.vistaRapida)
-                Divider()
-                Label("Desactivar no borra nada: el agente deja de arrancar hasta que lo vuelvas a activar. También sale como desactivado lo que apagaste en Ajustes › Ítems de inicio. Lo de Apple no sale en la lista. Para ver los perfiles de todo el Mac, activa la Librería de root en Ajustes.",
-                      systemImage: "info.circle")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                NotaPie("Desactivar no borra nada: el agente deja de arrancar hasta que lo vuelvas a activar. También sale como desactivado lo que apagaste en Ajustes › Ítems de inicio. Lo de Apple no sale en la lista. Para ver los perfiles de todo el Mac, activa la Librería de root en Ajustes.")
             }
         }
         .onAppear(perform: buscarSiHaceFalta)
@@ -1239,6 +829,19 @@ struct VistaArranque: View {
                  ? "La app no se borra: solo deja de abrirse al iniciar sesión."
                  : "Se detiene y su archivo va a la Papelera. Puedes devolverlo desde el Historial (volverá a arrancar al reiniciar).\(store.arranqueABorrar?.tipo.admin == true ? " Hará falta tu contraseña." : "")")
         }
+    }
+}
+
+/// Cabecera de una tarjeta de la lista.
+struct TituloGrupo: View {
+    let titulo: String
+    let icono: String
+    var body: some View {
+        HStack {
+            Image(systemName: icono).foregroundColor(.turquesa).frame(width: 18)
+            Text(titulo).fontWeight(.semibold)
+        }
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -1344,42 +947,20 @@ struct VistaExtensiones: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Extensiones").font(.title2.bold())
-                    Text("Salvapantallas, paneles de Ajustes, complementos de audio, de Vista rápida y de internet, y extensiones de navegador.")
-                        .font(.callout).foregroundStyle(.secondary)
-                }
-                Spacer()
-                Button { store.buscarExtensiones() } label: {
-                    Label("Volver a buscar", systemImage: "arrow.clockwise")
-                }
-                .controlSize(.large)
-                .disabled(store.buscandoExtensiones || store.cargandoApps)
+            Encabezado(modo: .extensiones,
+                       texto: "Salvapantallas, paneles de Ajustes, complementos de audio, de Vista rápida y de internet, y extensiones de navegador.") {
+                Button { store.buscarExtensiones() } label: { Label("Volver a buscar", systemImage: "arrow.clockwise") }
+                    .disabled(store.buscandoExtensiones || store.cargandoApps)
             }
-            .padding(16)
-            Divider()
             if store.buscandoExtensiones || !store.extensionesBuscadas {
-                Spacer()
-                ProgressView("Buscando extensiones…")
-                Spacer()
+                Buscando(texto: "Buscando extensiones…")
             } else if store.extensiones.isEmpty {
-                Spacer()
-                Text("No hay extensiones de otras apps.").foregroundStyle(.secondary)
-                Spacer()
+                PantallaVacia(icono: "checkmark", color: .green, titulo: "No hay extensiones de otras apps")
             } else {
                 ListaRestos(restos: store.extensiones, marcados: $store.marcadosExtensiones, porDueno: true, ordenGrupos: Extensiones.grupos)
+                NotaPie("Nada sale marcado: borra solo lo que no uses. Las extensiones que van dentro de una app (widgets, compartir, Vista rápida) no salen aquí y se quitan al desinstalarla.")
+                BarraAccion(restos: store.extensiones, marcados: $store.marcadosExtensiones, modo: .extensiones)
             }
-            Divider()
-            Label("Nada sale marcado: borra solo lo que no uses. Las extensiones que van dentro de una app (widgets, compartir, Vista rápida) no salen aquí y se quitan al desinstalarla.",
-                  systemImage: "info.circle")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Divider()
-            BarraAccion(restos: store.extensiones, marcados: $store.marcadosExtensiones, modo: .extensiones)
         }
         .onAppear(perform: buscarSiHaceFalta)
         .onChange(of: store.cargandoApps) { _ in buscarSiHaceFalta() }
@@ -1415,7 +996,9 @@ struct TarjetaSeguridad: View {
                 }
             }
         }
-        .padding(.horizontal, 16)
+        .padding(14)
+        .background(FondoTarjeta())
+        .padding(.horizontal, Medidas.margen)
         .padding(.bottom, 12)
     }
 

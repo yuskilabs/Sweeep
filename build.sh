@@ -31,7 +31,7 @@ cp FinderExt/Info.plist "$APPEX/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set CFBundleShortVersionString $VERSION" "$APPEX/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set CFBundleVersion $BUILD" "$APPEX/Contents/Info.plist"
 cp AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
-cp Resources/Logo.png Resources/SweeepClaro.png Resources/SweeepOscuro.png "$APP/Contents/Resources/"
+cp Resources/Logo.png Resources/SweeepClaro.png Resources/SweeepOscuro.png assets/yuskilabs-claro.svg assets/yuskilabs-oscuro.svg NOVEDADES.md "$APP/Contents/Resources/"
 cp Resources/MenuClaro.png Resources/MenuOscuro.png "$APPEX/Contents/Resources/"
 
 # Firma: con el certificado estable si está disponible (SIGN_IDENTITY), si no, ad hoc. Primero la extensión.

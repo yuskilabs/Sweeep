@@ -251,32 +251,17 @@ struct ListaDuplicados: View {
 
     var body: some View {
         if dup.buscando {
-            VStack(spacing: 12) {
-                Spacer()
-                ProgressView()
-                Text("Buscando archivos repetidos…").foregroundStyle(.secondary)
-                Text(dup.avance).font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                Button("Cancelar") { dup.cancelar() }
-                Spacer()
-            }
-            .frame(maxWidth: .infinity)
+            Buscando(texto: "Buscando archivos repetidos…", detalle: dup.avance) { Button("Cancelar") { dup.cancelar() } }
         } else if !dup.buscado {
-            VStack(spacing: 12) {
-                Spacer()
-                Image(systemName: "doc.on.doc").font(.system(size: 46)).foregroundStyle(.secondary)
-                Text("Busca archivos idénticos, aunque tengan otro nombre.").foregroundStyle(.secondary)
-                Text("Se miran Escritorio, Documentos, Descargas, Películas, Música e Imágenes. No se entra en la fototeca ni se descarga nada de la nube.")
-                    .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 460)
-                HStack {
-                    Button("Buscar repetidos") { dup.carpeta = nil; dup.buscar() }.buttonStyle(.borderedProminent)
-                    Button("Elegir carpeta…") { dup.elegirCarpeta() }
-                }
-                Spacer()
+            PantallaVacia(icono: "doc.on.doc.fill", color: Store.Modo.espacio.color,
+                          titulo: "Busca archivos idénticos, aunque tengan otro nombre",
+                          texto: "Se miran Escritorio, Documentos, Descargas, Películas, Música e Imágenes. No se entra en la fototeca ni se descarga nada de la nube.") {
+                Button("Buscar repetidos") { dup.carpeta = nil; dup.buscar() }.buttonStyle(.borderedProminent).tint(.turquesa)
+                Button("Elegir carpeta…") { dup.elegirCarpeta() }
             }
-            .frame(maxWidth: .infinity)
         } else {
             HStack {
-                Text(dup.grupos.isEmpty ? "No hay archivos repetidos de más de 1 MB."
+                Text(dup.grupos.isEmpty ? ""
                      : "\(dup.grupos.count) \(dup.grupos.count == 1 ? "archivo repetido" : "archivos repetidos") · sobran \(Formato.tamano(dup.grupos.reduce(0) { $0 + $1.sobra }))")
                     .font(.callout).foregroundStyle(.secondary)
                 Spacer()
@@ -286,26 +271,25 @@ struct ListaDuplicados: View {
                 Button("Volver a buscar") { dup.buscar() }
                 Button("Elegir carpeta…") { dup.elegirCarpeta() }
             }
-            .controlSize(.small)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 6)
-            Divider()
-            List {
-                ForEach(dup.grupos) { g in
-                    Section {
-                        ForEach(g.copias) { c in fila(c, g) }
-                    } header: {
+            .padding(.horizontal, Medidas.margen)
+            .padding(.bottom, 10)
+            if dup.grupos.isEmpty {
+                PantallaVacia(icono: "checkmark", color: .green, titulo: "No hay archivos repetidos de más de 1 MB")
+            } else {
+                ListaTarjetas {
+                    ForEach(dup.grupos) { g in
                         HStack {
-                            Text("\(g.copias.count) copias de \(Formato.tamano(g.tamano))")
+                            Text("\(g.copias.count) copias de \(Formato.tamano(g.tamano))").fontWeight(.semibold)
                             Spacer()
                             Button("Marcar copias") { dup.marcarCopias([g]) }.buttonStyle(.borderless).font(.caption)
                             Text(g.sobra == 0 ? "Comparten espacio" : "Sobran \(Formato.tamano(g.sobra))").monospacedDigit()
                                 .help(g.sobra == 0 ? "Son copias hechas en el Finder: macOS guarda el contenido una sola vez, así que quitarlas no libera espacio" : "")
                         }
+                        .enTarjeta(primera: true)
+                        ForEach(g.copias) { c in fila(c, g).enTarjeta(ultima: c.id == g.copias.last?.id) }
                     }
                 }
             }
-            .listStyle(.inset)
         }
     }
 

@@ -13,11 +13,19 @@ struct SweeepApp: App {
                 .environmentObject(store)
                 .environmentObject(ajustes)
         }
-        .defaultSize(width: 1060, height: 720)
+        .defaultSize(width: 1200, height: 780)
+        .windowStyle(.hiddenTitleBar)
         .commands {
             CommandGroup(replacing: .newItem) {}
+            CommandGroup(replacing: .appSettings) {
+                Button("Ajustes…") { VentanaAjustes.shared.mostrar() }
+                    .keyboardShortcut(",", modifiers: .command)
+            }
             CommandGroup(after: .appInfo) {
-                Button("Buscar actualizaciones de Sweeep") { Actualizador.shared.buscar(manual: true) }
+                Button("Buscar actualizaciones de Sweeep") {
+                    Actualizador.shared.buscar(manual: true)
+                    VentanaAjustes.shared.mostrar(.actualizaciones)
+                }
             }
             CommandMenu("Acciones") {
                 Button("Buscar app") { store.enfocarBusqueda() }
@@ -33,12 +41,6 @@ struct SweeepApp: App {
                 Button("Desinstalar o mover a la Papelera") { store.atajoBorrar() }
                     .keyboardShortcut(.delete, modifiers: .command)
             }
-        }
-
-        Settings {
-            AjustesView()
-                .environmentObject(ajustes)
-                .environmentObject(store)
         }
     }
 }

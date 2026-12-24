@@ -1,6 +1,6 @@
 # Sweeep: estado del proyecto
 
-Última actualización: 24/12/2026 · versión: **3.2**
+Última actualización: 24/12/2026 · versión: **4.0**
 
 ## Qué es
 
@@ -40,7 +40,10 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 - `Sources/Copias.swift` + `VistaCopias.swift`: copias de seguridad de una app (guardar, leer, restaurar) y su ventana.
 - `Sources/Llavero.swift`: contraseñas genéricas del llavero de inicio de sesión por Bundle ID exacto (`security dump-keychain`, sin secretos; se borran con `delete-generic-password`, sin marcar), copias del iPhone/iPad (MobileSync, sin marcar), «Arreglar Abrir con» (`lsregister -kill -r` + reiniciar Finder) y huérfanos de «Permitir en segundo plano» (`sfltool dumpbtm` como root, solo informativo y solo si está activada la Librería de root).
 - `Sources/Borrador.swift`: mover a la Papelera, tccutil, pkgutil --forget, quitar del Dock y devolver a su sitio.
-- `Sources/Vistas.swift`: interfaz.
+- `Sources/VistaMenu.swift`: ventana principal, menú lateral, tarjeta de actualización y columna de apps.
+- `Sources/Estilo.swift`: piezas comunes del diseño, iconos y colores de cada sección.
+- `Sources/VistaResumen.swift`: Resumen, aviso de versión nueva y notas.
+- `Sources/Vistas.swift`: ficha de la app, listas de restos y las pestañas Huérfanos, Limpieza, Historial, Arranque y Extensiones.
 - `FinderExt/`: extensión Finder Sync (menú contextual).
 - `assets/draw_icon.py`: genera icono, remolino (`Logo.png`), logo con nombre claro/oscuro, iconos del menú del Finder y banner (Python + cairo). Fuente de la marca: Baloo 2 Medium (`assets/fonts/Baloo2-Medium.ttf`, licencia OFL), solo para generar las imágenes. Las «eee» son un trazo enlazado dibujado con curvas (`eee()`), con degradado. En la app la marca va como imagen (`SweeepClaro/Oscuro.png`).
 - `Sources/Migracion.swift`: migración única desde SinRastro.
@@ -60,9 +63,18 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 - Nombre: «Sweep» está muy usado por otros limpiadores de Mac; «Sweeep» (tres e) estaba prácticamente libre.
 - Menú del Finder: una sola entrada «Sweeep» con el logo y submenú Desinstalar / Restablecer (extensión Finder Sync; se activa o desactiva en Ajustes con `pluginkit`). El icono del menú es el de la app (con recuadro) a 18 pt, en versión clara u oscura según el modo, con una marca simplificada para tamaños pequeños (`Resources/MenuClaro.png` / `MenuOscuro.png`).
 
-## Funciones actuales (3.2)
+## Interfaz (4.0)
 
-- Actualización de Sweeep (2.6): mira `raw.githubusercontent.com/yuskilabs/Sweeep/app/VERSION.txt` al abrir (como mucho una vez al día si se queda abierta; ajuste `buscarActualizaciones`). Aviso al pie de la barra lateral, sección en Ajustes y entrada en el menú Sweeep. Nada se instala sin pulsar. La nueva debe cumplir el requisito de firma de la instalada (identificador + certificado). La anterior va a la Papelera; si algo falla se devuelve. La descarga no lleva cuarentena, así que no sale «Abrir igualmente». GitHub guarda en caché esos archivos unos 5 minutos.
+- Ventana propia sin barra de título visible: menú lateral (`MenuLateral`), columna de apps solo en Apps (`ColumnaApps`) y detalle. Se abre en Resumen. Los botones empiezan 30 pt por debajo del borde (`Medidas.arriba`): encima, la barra de título se queda con los clics.
+- Todas las pestañas usan las piezas de `Estilo.swift`: `Encabezado`, `ListaTarjetas` + `.enTarjeta(primera:ultima:)`, `PantallaVacia`, `Buscando` (remolino girando), `Franja`, `NotaPie` y `PieAccion`. Las animaciones respetan «Reducir movimiento».
+- Menú: Resumen · Tus apps (Apps, Actualizaciones, Arranque, Extensiones) · Liberar espacio (Limpieza, Huérfanos, Espacio) · Registro (Historial). Cada número sale cuando ya se ha buscado.
+- El disco por colores de Resumen es aproximado (`Store.reparto`): lo que no se ha medido va a «Todo lo demás».
+- Ajustes es una ventana propia por secciones (`VentanaAjustes`), como la de DayLux. Permisos solo consulta lo que macOS deja consultar sin preguntar; «Gestión de apps» no se puede comprobar y se dice.
+- **`NOVEDADES.md`: añadir un apartado `## X.Y` en cada versión.** La app lo lee de `main` para «Qué hay de nuevo» y lleva una copia dentro para Acerca de.
+
+## Funciones actuales (4.0)
+
+- Actualización de Sweeep (2.6): mira `raw.githubusercontent.com/yuskilabs/Sweeep/app/VERSION.txt` al abrir (como mucho una vez al día si se queda abierta; ajuste `buscarActualizaciones`). Aviso en Resumen (con «Qué hay de nuevo») y al pie del menú, sección en Ajustes y entrada en el menú Sweeep. Nada se instala sin pulsar. La nueva debe cumplir el requisito de firma de la instalada (identificador + certificado). La anterior va a la Papelera; si algo falla se devuelve. La descarga no lleva cuarentena, así que no sale «Abrir igualmente». GitHub guarda en caché esos archivos unos 5 minutos.
 - Desinstalar y Restablecer (borra datos y ajustes; deja la app), para una o varias apps.
 - Búsqueda en la Librería del usuario y del sistema, `/private/var/folders`, `/Users/Shared`, recibos .pkg, enlaces de terminal, iCloud Drive (sin marcar), permisos TCC, fichas de Homebrew, extensiones del sistema/red y VPN (informativas) y Librería de root (opcional, con contraseña).
 - Agentes de arranque detenidos con `launchctl bootout`. Reinicio de `cfprefsd` tras borrar preferencias. Quitar del Dock.
@@ -99,6 +111,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 
 ## Historial
 
+- 4.0: **rediseño** aprobado por el usuario con una maqueta: menú lateral por grupos con números, Resumen como pantalla de inicio (lo que se puede liberar, disco por colores y tarjetas), aviso de versión nueva con lo que trae, Ajustes por secciones con Permisos y el mismo estilo en todas las pestañas. No cambia cómo se busca ni cómo se borra.
 - 3.2: **copias de seguridad** de los ajustes y datos de una app: «Guardar copia…» en su ficha, «Restaurar una copia…» en el menú Acciones y en la pantalla inicial (o doble clic en el archivo), y «Guardar antes una copia…» al desinstalar o restablecer.
 - 3.1: 27 correcciones de una auditoría de todo el código. Graves: (1) una app abierta desde el menú del Finder con Sweeep cerrado se comparaba con una lista vacía y marcaba lo que comparte con otras; (2) las carpetas `rmdir` de las fichas de Homebrew («Google» entera) se movían con lo de dentro. Medios: apps de macOS y Sweeep protegidas también al arrastrarlas; instaladores por palabra completa; cancelar la contraseña ya no deja la app sin sus datos; cerrar Sweeep a mitad de un borrado espera a terminar y guarda el Historial; permisos antes de mover la app; apps de discos desconectados; aviso de iCloud en Espacio, Duplicados e instaladores; adjuntos de Mail sin marcar; agentes sin ruta absoluta (`python3 guion.py`); la confirmación separa lo que no se puede devolver. Leves: Historial con número de archivo (`inodos`), atómico y con copia del ilegible; discos desconectados en Huérfanos y Arranque; script de administrador sin archivo; fichas de Homebrew con el mismo nombre de app (`Homebrew.elegir`); copias repetidas en el Dock y al cerrar; ítems de inicio por nombre y ruta; llavero sin cuenta; Espacio sale de la carpeta movida; dueño de los agentes por identificador completo; avisos cuando falta la contraseña o el permiso de Automatización; rutas en el Historial de Limpieza; textos del filtro y de Limpieza; ⌘R mientras se leen las apps.
 - 3.0.1: en Actualizaciones, las apps que vienen de Homebrew llevan «Ir a su web» y «Abrir la app» (algunas se actualizan solas con un sistema que Sweeep no reconoce).
@@ -134,6 +147,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 
 ## Pendiente de comprobar en el Mac
 
+- 4.0: el diseño con los iconos reales (en los Mac de GitHub no cargan), arrastrar la ventana por arriba, ⌘, y el estado de Automatización en Permisos.
 - 3.2: copias con apps reales del usuario, sobre todo de la App Store (en GitHub se probó con una app propia con sandbox) y el doble clic en el archivo `.sweeep`.
 - 3.1: con la contraseña de verdad (en GitHub se simula): cancelar al desinstalar una app del sistema y Librería de root. Desinstalar desde el menú del Finder con Sweeep cerrado.
 - 3.0: Resumen y Duplicados con los archivos reales del usuario.
