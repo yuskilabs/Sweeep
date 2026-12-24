@@ -73,10 +73,17 @@ struct ContentView: View {
                             titleVisibility: .visible) {
             Button(store.accion == .restablecer && store.modo == .apps ? "Restablecer" : "Mover a la Papelera",
                    role: .destructive) { store.borrarConfirmado() }
+            if store.ofrecerCopia {
+                // La hoja no puede salir hasta que se cierre este aviso.
+                Button("Guardar antes una copia…") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { CopiasStore.shared.prepararGuardar(luegoBorrar: true) }
+                }
+            }
             Button("Cancelar", role: .cancel) {}
         } message: {
             Text(store.textoConfirmacion)
         }
+        .modifier(HojaCopias())
         .alert(store.mensaje?.titulo ?? "",
                isPresented: Binding(get: { store.mensaje != nil }, set: { if !$0 { store.mensaje = nil } })) {
             Button("Aceptar") { store.mensaje = nil }
@@ -440,6 +447,11 @@ struct Cabecera: View {
                             Button { NSWorkspace.shared.activateFileViewerSelecting([app.url]) } label: {
                                 Label("Mostrar", systemImage: "magnifyingglass")
                             }
+                            Button { CopiasStore.shared.prepararGuardar() } label: {
+                                Label("Guardar copia…", systemImage: "archivebox")
+                            }
+                            .disabled(!store.sePuedeCopiar)
+                            .help("Guarda sus ajustes y datos en un archivo para restaurarlos más adelante")
                         }
                         Button { store.reanalizar() } label: {
                             Label("Volver a buscar", systemImage: "arrow.clockwise")
@@ -447,6 +459,7 @@ struct Cabecera: View {
                         .disabled(store.analizando)
                     }
                     .controlSize(.small)
+                    .fixedSize()
                 }
             }
             .padding(16)
@@ -552,6 +565,9 @@ struct Bienvenida: View {
                 }
                 .buttonStyle(.link)
             }
+            Button { CopiasStore.shared.elegirCopia() } label: { Label("Restaurar una copia de seguridad…", systemImage: "archivebox") }
+                .buttonStyle(.link)
+                .padding(.top, 6)
             Spacer()
         }
         .padding()

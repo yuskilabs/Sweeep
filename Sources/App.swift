@@ -25,6 +25,11 @@ struct SweeepApp: App {
                 Button("Volver a buscar") { store.volverABuscar() }
                     .keyboardShortcut("r", modifiers: .command)
                 Divider()
+                Button("Guardar copia de la app…") { CopiasStore.shared.prepararGuardar() }
+                    .disabled(!store.sePuedeCopiar)
+                Button("Restaurar una copia…") { CopiasStore.shared.elegirCopia() }
+                    .disabled(store.borrando)
+                Divider()
                 Button("Desinstalar o mover a la Papelera") { store.atajoBorrar() }
                     .keyboardShortcut(.delete, modifiers: .command)
             }
@@ -52,7 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.async {
             NSApp.activate(ignoringOtherApps: true)
             enlaces.forEach { Store.shared.abrirEnlace($0) }
-            if !archivos.isEmpty { Store.shared.analizar(urls: archivos) }
+            if !archivos.isEmpty { Store.shared.abrir(archivos) }
         }
     }
 

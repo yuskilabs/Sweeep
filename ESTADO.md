@@ -1,6 +1,6 @@
 # Sweeep: estado del proyecto
 
-Última actualización: 24/12/2026 · versión: **3.1**
+Última actualización: 24/12/2026 · versión: **3.2**
 
 ## Qué es
 
@@ -37,6 +37,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 - `Sources/Extras.swift`: administrador (AppleScript con contraseña), Homebrew, Librería de root, extensiones del sistema y VPN, Dock, último uso e ítems de inicio.
 - `Sources/OtrosSitios.swift`: conexiones con extensiones de navegador (NativeMessagingHosts de Chrome, Edge, Brave, Arc, Vivaldi, Opera, Firefox…; seguro si el `path` del JSON apunta dentro de la app; huérfanas si apunta a algo que ya no existe), archivos ocultos de la carpeta de usuario (`~/.app`, `~/.config`, `~/.local/share`, `~/.cache`, con lista de protegidos) y contenedores de servicios (`~/Library/Daemon Containers`, por `MCMMetadataIdentifier`).
 - `Sources/Limpieza.swift`: pestaña Limpieza.
+- `Sources/Copias.swift` + `VistaCopias.swift`: copias de seguridad de una app (guardar, leer, restaurar) y su ventana.
 - `Sources/Llavero.swift`: contraseñas genéricas del llavero de inicio de sesión por Bundle ID exacto (`security dump-keychain`, sin secretos; se borran con `delete-generic-password`, sin marcar), copias del iPhone/iPad (MobileSync, sin marcar), «Arreglar Abrir con» (`lsregister -kill -r` + reiniciar Finder) y huérfanos de «Permitir en segundo plano» (`sfltool dumpbtm` como root, solo informativo y solo si está activada la Librería de root).
 - `Sources/Borrador.swift`: mover a la Papelera, tccutil, pkgutil --forget, quitar del Dock y devolver a su sitio.
 - `Sources/Vistas.swift`: interfaz.
@@ -59,7 +60,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 - Nombre: «Sweep» está muy usado por otros limpiadores de Mac; «Sweeep» (tres e) estaba prácticamente libre.
 - Menú del Finder: una sola entrada «Sweeep» con el logo y submenú Desinstalar / Restablecer (extensión Finder Sync; se activa o desactiva en Ajustes con `pluginkit`). El icono del menú es el de la app (con recuadro) a 18 pt, en versión clara u oscura según el modo, con una marca simplificada para tamaños pequeños (`Resources/MenuClaro.png` / `MenuOscuro.png`).
 
-## Funciones actuales (3.1)
+## Funciones actuales (3.2)
 
 - Actualización de Sweeep (2.6): mira `raw.githubusercontent.com/yuskilabs/Sweeep/app/VERSION.txt` al abrir (como mucho una vez al día si se queda abierta; ajuste `buscarActualizaciones`). Aviso al pie de la barra lateral, sección en Ajustes y entrada en el menú Sweeep. Nada se instala sin pulsar. La nueva debe cumplir el requisito de firma de la instalada (identificador + certificado). La anterior va a la Papelera; si algo falla se devuelve. La descarga no lleva cuarentena, así que no sale «Abrir igualmente». GitHub guarda en caché esos archivos unos 5 minutos.
 - Desinstalar y Restablecer (borra datos y ajustes; deja la app), para una o varias apps.
@@ -91,10 +92,14 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 - Pestaña Actualizaciones (2.9, `Sources/Novedades.swift` + `VistaNovedades.swift`): App Store con `itunes.apple.com/lookup`, appcast de Sparkle (`SUFeedURL`; sin betas ni versiones que no valen para este macOS) y, si no, la versión de `cask.json`. Solo consulta al pulsar. Las apps sin fuente o que no contestan se enseñan al pie, no se callan.
 - Resumen (3.0, `Sources/VistaResumen.swift`, `Store.revisarTodo`): no borra nada; cada tarjeta lleva a su pestaña.
 - Duplicados (3.0, `Sources/Duplicados.swift`, tercera vista de Espacio): archivos de 1 MB o más con el mismo SHA-256. No entra en fototecas, paquetes, `node_modules`, ocultos ni nube. Siempre queda una copia sin marcar (`mejor`: la que no parece copia, fuera de Descargas, la más antigua). Los clones de APFS se detectan (`ATTR_CMNEXT_CLONEID`) y no se cuentan como espacio liberable. Justo antes de borrar, `separar` comprueba que nada haya cambiado.
+- Copias de seguridad (3.2, `Sources/Copias.swift`): archivo `.sweeep` = tar.gz con `manifiesto.json` primero y los archivos con ruta relativa a la carpeta del usuario. Entran contenedores, datos, preferencias, estado, web y ocultos; no entran cachés (tampoco las de Chromium ni las de los contenedores), registros, llavero, permisos, iCloud ni nada de fuera de la carpeta del usuario. Lo compartido sale sin marcar. `rutaValida` decide qué rutas valen, **al guardar y al restaurar** (la copia puede venir de cualquiera): no ampliarla sin pensarlo. Si algo no se puede leer, no hay copia. Se comprueba entera antes de darla por buena. No cambiar el formato sin subir `Copias.formato`.
+- Restaurar una copia: se extrae aparte, se cierra la app, lo actual va a la Papelera y se coloca lo de la copia; si algo falla, se deja como estaba. La entrada del Historial lleva `puestos`: «Devolver a su sitio» aparta antes lo restaurado (y eso también queda en el Historial). Solo se ofrece si está en la Papelera todo lo de antes.
+- Copia antes de desinstalar o restablecer: botón en la confirmación (una sola app). Se borra solo si la copia ha quedado comprobada y la selección no ha cambiado (`Store.previsto`).
 - Registro en `~/Library/Logs/Sweeep.log`.
 
 ## Historial
 
+- 3.2: **copias de seguridad** de los ajustes y datos de una app: «Guardar copia…» en su ficha, «Restaurar una copia…» en el menú Acciones y en la pantalla inicial (o doble clic en el archivo), y «Guardar antes una copia…» al desinstalar o restablecer.
 - 3.1: 27 correcciones de una auditoría de todo el código. Graves: (1) una app abierta desde el menú del Finder con Sweeep cerrado se comparaba con una lista vacía y marcaba lo que comparte con otras; (2) las carpetas `rmdir` de las fichas de Homebrew («Google» entera) se movían con lo de dentro. Medios: apps de macOS y Sweeep protegidas también al arrastrarlas; instaladores por palabra completa; cancelar la contraseña ya no deja la app sin sus datos; cerrar Sweeep a mitad de un borrado espera a terminar y guarda el Historial; permisos antes de mover la app; apps de discos desconectados; aviso de iCloud en Espacio, Duplicados e instaladores; adjuntos de Mail sin marcar; agentes sin ruta absoluta (`python3 guion.py`); la confirmación separa lo que no se puede devolver. Leves: Historial con número de archivo (`inodos`), atómico y con copia del ilegible; discos desconectados en Huérfanos y Arranque; script de administrador sin archivo; fichas de Homebrew con el mismo nombre de app (`Homebrew.elegir`); copias repetidas en el Dock y al cerrar; ítems de inicio por nombre y ruta; llavero sin cuenta; Espacio sale de la carpeta movida; dueño de los agentes por identificador completo; avisos cuando falta la contraseña o el permiso de Automatización; rutas en el Historial de Limpieza; textos del filtro y de Limpieza; ⌘R mientras se leen las apps.
 - 3.0.1: en Actualizaciones, las apps que vienen de Homebrew llevan «Ir a su web» y «Abrir la app» (algunas se actualizan solas con un sistema que Sweeep no reconoce).
 - 3.0: pestaña **Resumen** («Revisar todo»: lanza Limpieza, Huérfanos, Arranque y Actualizaciones a la vez y suma lo liberable) y **Duplicados** dentro de Espacio, comparados por contenido.
@@ -129,6 +134,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 
 ## Pendiente de comprobar en el Mac
 
+- 3.2: copias con apps reales del usuario, sobre todo de la App Store (en GitHub se probó con una app propia con sandbox) y el doble clic en el archivo `.sweeep`.
 - 3.1: con la contraseña de verdad (en GitHub se simula): cancelar al desinstalar una app del sistema y Librería de root. Desinstalar desde el menú del Finder con Sweeep cerrado.
 - 3.0: Resumen y Duplicados con los archivos reales del usuario.
 - 2.9: falsos avisos en Actualizaciones (versiones que Homebrew escribe de otra forma).

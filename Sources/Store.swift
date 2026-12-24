@@ -88,7 +88,7 @@ final class Store: ObservableObject {
 
     private var modoConfirmacion: Modo = .apps
     private var generacion = 0
-    private let cola = DispatchQueue(label: "sweeep.trabajo", qos: .userInitiated)
+    let cola = DispatchQueue(label: "sweeep.trabajo", qos: .userInitiated)
     /// Aparte, para que calcular tamaños (que puede tardar) no haga esperar a las búsquedas ni al borrado.
     private let colaTamanos = DispatchQueue(label: "sweeep.tamanos", qos: .utility)
 
@@ -122,6 +122,8 @@ final class Store: ObservableObject {
     }
 
     var appsSeleccionadas: [AppInfo] { apps.filter { seleccionadas.contains($0.id) } }
+    /// Con una app elegida y su búsqueda terminada.
+    var sePuedeCopiar: Bool { modo == .apps && appActual != nil && !analizando && !borrando }
     var varias: Bool { seleccionadas.count > 1 }
 
     /// Al restablecer solo se ven los datos y ajustes; la app y lo que instaló se quedan.
@@ -392,6 +394,12 @@ final class Store: ObservableObject {
         analizar(urls: rutas, accion: accion)
     }
 
+    /// Archivos soltados o abiertos con Sweeep: una copia de seguridad o apps.
+    func abrir(_ urls: [URL]) {
+        if let copia = urls.first(where: { $0.pathExtension.lowercased() == Copias.tipo }) { CopiasStore.shared.abrir(copia) }
+        else if !urls.isEmpty { analizar(urls: urls) }
+    }
+
     func recibirArrastre(_ providers: [NSItemProvider]) -> Bool {
         var alguno = false
         let grupo = DispatchGroup()
@@ -408,7 +416,7 @@ final class Store: ObservableObject {
                 grupo.leave()
             }
         }
-        grupo.notify(queue: .main) { if !urls.isEmpty { self.analizar(urls: urls) } }
+        grupo.notify(queue: .main) { self.abrir(urls) }
         return alguno
     }
 
@@ -646,6 +654,18 @@ final class Store: ObservableObject {
         confirmando = true
     }
 
+    /// Lo que se va a borrar al confirmar, para comprobar más tarde que sigue siendo lo mismo.
+    struct Previsto: Equatable { let modo: Modo, accion: Accion, apps: Set<String>, restos: Set<String> }
+    var previsto: Previsto {
+        Previsto(modo: modoConfirmacion, accion: accion, apps: seleccionadas, restos: Set(seleccionados(modoConfirmacion).map(\.id)))
+    }
+
+    /// Con una sola app y si lo marcado incluye datos que se pueden guardar.
+    var ofrecerCopia: Bool {
+        guard confirmando, modoConfirmacion == .apps, let a = appActual else { return false }
+        return !Copias.candidatos(seleccionados(.apps), bundleID: a.bundleID).dentro.isEmpty
+    }
+
     /// Cuántos de los marcados están en iCloud (también Escritorio y Documentos si se sincronizan).
     private var enICloud = 0
 
@@ -776,14 +796,55 @@ final class Store: ObservableObject {
 
     func sePuedeRestaurar(_ e: EntradaHistorial) -> Bool {
         guard e.restaurado != true, let d = e.destinos, !d.isEmpty else { return false }
+        // Tras restaurar una copia, volver atrás aparta lo actual: solo si está todo lo de antes.
+        if e.puestos != nil { return d.allSatisfy { Borrador.sigue($0.value, inodo: e.inodos?[$0.key]) } }
         return d.contains { Borrador.sigue($0.value, inodo: e.inodos?[$0.key]) }
+    }
+
+    func anotar(_ e: EntradaHistorial) {
+        historial.append(e)
+        guardarHistorial()
+    }
+
+    private func vueltaAtras(_ e: EntradaHistorial) -> String { e.app.hasSuffix(", vuelta atrás") ? e.app : e.app + ", vuelta atrás" }
+
+    /// Para volver atrás tras restaurar una copia hay que apartar antes lo que se colocó. Queda en el Historial como otra entrada.
+    private func apartarPuestos(_ e: EntradaHistorial, _ puestos: [String], _ suyas: [AppInfo]) throws -> EntradaHistorial? {
+        for a in suyas {
+            guard Borrador.cerrar(Apps.completar(a, conTamano: false)) else { throw Copias.Fallo("\(a.nombreVisible) sigue abierta. Ciérrala y vuelve a intentarlo. No se ha tocado nada.") }
+        }
+        let l = puestos.filter(Copias.existe).map { p -> Resto in
+            let u = URL(fileURLWithPath: p)
+            return Resto(url: u, categoria: .soporte, confianza: .seguro, motivo: "", tamano: Buscador.tamano(u))
+        }
+        let r = try Copias.apartar(l)
+        guard !r.movidos.isEmpty else { return nil }
+        return EntradaHistorial(fecha: Date(), app: vueltaAtras(e), elementos: r.movidos.map(\.id), bytes: l.reduce(0) { $0 + $1.tamano },
+                                destinos: r.destinos, restaurado: false, inodos: r.inodos, puestos: puestos, bundleID: e.bundleID)
     }
 
     func restaurar(_ e: EntradaHistorial) {
         guard let d = e.destinos else { return }
         borrando = true
+        let suyas = apps.filter { $0.bundleID.lowercased() == e.bundleID?.lowercased() }
         cola.async {
+            if let puestos = e.puestos {
+                do {
+                    if let nueva = try self.apartarPuestos(e, puestos, suyas) { DispatchQueue.main.async { self.anotar(nueva) } }
+                } catch {
+                    DispatchQueue.main.async {
+                        self.borrando = false
+                        if let q = (error as? Copias.Fallo)?.movidos {
+                            self.anotar(EntradaHistorial(fecha: Date(), app: self.vueltaAtras(e), elementos: q.movidos.map(\.id), bytes: q.movidos.reduce(0) { $0 + $1.tamano },
+                                                         destinos: q.destinos, restaurado: false, inodos: q.inodos))
+                        }
+                        self.mensaje = Mensaje(titulo: "No se ha devuelto", texto: error.localizedDescription)
+                    }
+                    return
+                }
+            }
             let r = Borrador.restaurar(d, inodos: e.inodos ?? [:])
+            if e.puestos != nil { Copias.olvidarPreferencias() }
             DispatchQueue.main.async {
                 self.borrando = false
                 if let i = self.historial.firstIndex(where: { $0.id == e.id }), r.devueltos > 0 {

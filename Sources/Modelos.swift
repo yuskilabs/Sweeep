@@ -192,6 +192,8 @@ struct EntradaHistorial: Codable, Identifiable {
     var destinos: [String: String]?   // ruta original → ruta en la Papelera
     var restaurado: Bool?
     var inodos: [String: UInt64]?     // ruta original → número del archivo, para no confundirlo con otro del mismo nombre
+    var puestos: [String]?            // al restaurar una copia: lo que se colocó en su lugar, y hay que apartar para volver atrás
+    var bundleID: String?             // de esa app, para cerrarla antes
 }
 
 // MARK: - Formatos

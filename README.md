@@ -41,6 +41,7 @@ Desinstalador y limpiador sencillo para macOS. Borra una app y **todos** sus res
 - **Atajos de teclado**: ⌘F busca una app, ⌘R vuelve a buscar y ⌘⌫ desinstala o mueve a la Papelera lo marcado (siempre con confirmación).
 - **Quita la app del Dock** al desinstalarla.
 - **Devolver a su sitio** desde el Historial, mientras siga en la Papelera.
+- **Copias de seguridad de una app**: guarda sus ajustes y datos en un solo archivo y restáuralos cuando quieras, también antes de desinstalarla. No incluye cachés, contraseñas del llavero ni permisos. Al restaurar, lo que hubiera va a la Papelera y se puede volver atrás desde el Historial. El archivo no va cifrado y puede llevar datos privados: guárdalo en un sitio seguro.
 - **Exclusiones**: carpetas o archivos que Sweeep no tocará nunca.
 - **Restos huérfanos**: archivos, permisos de privacidad e ítems de inicio de apps que ya no están instaladas.
 - **Historial** de lo que se ha movido a la Papelera.
