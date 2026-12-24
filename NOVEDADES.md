@@ -2,6 +2,9 @@
 
 Lo lee la app para enseñar «Qué hay de nuevo». Cada versión lleva su apartado (`## 4.0`) y una línea por cambio.
 
+## 4.0.2
+- El botón «Revisar» es ahora el remolino de Sweeep, y gira mientras busca.
+
 ## 4.0.1
 - El botón «Revisar» de Resumen tiene un diseño nuevo.
 
