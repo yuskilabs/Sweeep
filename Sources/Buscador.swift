@@ -122,7 +122,7 @@ enum Buscador {
             var r = nuevo
             if let e = res[r.id] {
                 // Que otra fuente (la ficha de Homebrew) esté más segura no quita que lo use otra app.
-                if e.compartido || r.compartido { r.compartido = true; res[r.id]!.compartido = true }
+                if e.compartido { r.compartido = true }
                 if e.confianza >= r.confianza { return }
             }
             res[r.id] = r

@@ -404,6 +404,7 @@ enum Homebrew {
 
     static func restos(_ app: AppInfo, _ oh: [Huella]) -> [Resto] {
         guard let f = ficha(app) else { return [] }
+        let h = Huella(app)
         let prohibidas = ["/System/", "/bin/", "/sbin/", "/usr/bin/", "/usr/sbin/", "/usr/lib/"]
         var res: [Resto] = []
         for (patron, soloVacia) in f.rutas.map({ ($0, false) }) + f.siVacias.map({ ($0, true) }) {
@@ -417,11 +418,13 @@ enum Homebrew {
                 let cat = categoria(p)
                 var r = Resto(url: u, categoria: cat, confianza: .seguro, motivo: "Ficha de Homebrew «\(f.token)»")
                 // ¿Lo usa también otra app instalada?
-                if oh.contains(where: { h in
-                    guard let m = Coincidencia.evaluar(u.lastPathComponent, h, informes: false) else { return false }
-                    return m.confianza >= .probable || m.tipo == .empresa
-                }) {
-                    r.compartido = true
+                if let m = Coincidencia.evaluar(u.lastPathComponent, h, oh, informes: false) {
+                    r.compartido = m.compartido      // «com.google.Chrome.plist» es solo de Chrome; «Google», no
+                } else {
+                    r.compartido = oh.contains { o in
+                        guard let m = Coincidencia.evaluar(u.lastPathComponent, o, informes: false) else { return false }
+                        return m.confianza >= .probable || m.tipo == .empresa
+                    }
                 }
                 if cat == .arranque && u.pathExtension.lowercased() == "plist" {
                     r.servicio = ServicioArranque(sistema: p.hasPrefix("/Library/LaunchDaemons/"))

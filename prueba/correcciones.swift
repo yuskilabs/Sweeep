@@ -27,11 +27,12 @@ arrancar {
     Homebrew.ponerAlDia()
     let chrome = completas.first { $0.bundleID == "com.google.Chrome" }!
     Ajustes.shared.usarHomebrew = true; await esperar(3)
-    let c = Buscador.terminar(Buscador.restos(de: chrome, otras: completas.filter { $0.id != chrome.id })).filter { $0.id.contains("Google") }; ver(c)
+    let c = Buscador.terminar(Buscador.restos(de: chrome, otras: completas.filter { $0.id != chrome.id })).filter { $0.id.lowercased().contains("google") }; ver(c)
     ok(Homebrew.ficha(chrome)?.token == "google-chrome", "ficha de Chrome")
     ok(c.contains { $0.id == AS + "Google" && !$0.marcadoPorDefecto }, "2 la carpeta Google no se marca")
     ok(!c.contains { $0.marcadoPorDefecto && $0.id == "/Library/Google" }, "2 /Library/Google no se marca")
     ok(c.contains { $0.id == AS + "Google/Chrome" && $0.marcadoPorDefecto }, "2 lo de Chrome sí")
+    ok(c.contains { $0.id.hasSuffix("com.google.Chrome.savedState") && $0.marcadoPorDefecto }, "2 lo que lleva su identificador sigue marcado")
     // 16
     let f = Homebrew.fichas([["token": "uno", "artifacts": [["app": ["Igual.app"]], ["zap": [["trash": ["~/Library/Preferences/com.uno.igual.plist"], "rmdir": "~/Uno"]]]]],
                              ["token": "dos", "artifacts": [["app": ["Igual.app"]], ["zap": [["trash": ["~/Library/Preferences/com.dos.igual.plist"]]]]]],
@@ -121,10 +122,10 @@ arrancar {
     let t0 = Date(); let li = ItemsInicio.listar(); print("   ítems de inicio:", li.map { "\($0)" } ?? "sin permiso", Date().timeIntervalSince(t0))
     if li != nil {
         for d in ["/Applications", casa + "/Applications"] { print("  ", Buscador.ejecutar("/usr/bin/osascript", ["-e", "tell application \"System Events\" to make login item at end with properties {path:\"\(d)/Doble.app\", hidden:false}"])) }
-        print("  ", ItemsInicio.listar() ?? [])
+        let antes19 = ItemsInicio.listar() ?? []; print("  ", antes19)
         let t1 = Date(); defer { print("   tiempo", Date().timeIntervalSince(t1)) }
         let bien = ItemsInicio.borrar("Doble", ruta: casa + "/Applications/Doble.app"), quedan = ItemsInicio.listar() ?? []
-        print("  ", bien, quedan); ok(bien && quedan.contains { $0.ruta == "/Applications/Doble.app" } && !quedan.contains { $0.ruta.hasPrefix(casa) }, "19 quita el ítem de su ruta")
+        print("  ", bien, quedan); if antes19.isEmpty { print("   sin comprobar: este Mac no registra ítems de inicio") } else { ok(bien && quedan.contains { $0.ruta == "/Applications/Doble.app" } && !quedan.contains { $0.ruta.hasPrefix(casa) }, "19 quita el ítem de su ruta") }
         ok(!ItemsInicio.borrar("Doble", ruta: "/otra"), "19 si la ruta no coincide, no quita")
     }
     // 20

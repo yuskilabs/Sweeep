@@ -12,7 +12,7 @@ hacer Dia company.thebrowser.dia; hacer "Google Drive" com.google.drivefs
 [ -d "/Applications/Google Chrome.app" ] || hacer "Google Chrome" com.google.Chrome
 hacer Protegida com.prueba.protegida; hacer Permisos com.prueba.permisos
 hacer Doble com.prueba.doble; hacer Doble com.prueba.doble "" "$HOME/Applications"
-mkdir -p "$S/Google/Chrome" "$S/Google/DriveFS" "$HOME/Library/Group Containers/$G" "$S/com.prueba.protegida" "$S/com.prueba.permisos"
+mkdir -p "$HOME/Library/Saved Application State/com.google.Chrome.savedState" "$S/Google/Chrome" "$S/Google/DriveFS" "$HOME/Library/Group Containers/$G" "$S/com.prueba.protegida" "$S/com.prueba.permisos"
 echo d > "$HOME/Library/Group Containers/$G/d"; echo d > "$S/com.prueba.protegida/datos"; echo d > "$S/com.prueba.permisos/datos"
 for z in "Diapositivas tema 3.zip" "Diario de clase.zip" "Dia 3.zip" "Dia de clase.zip" "Dia-1.2.3-arm64.zip" "Dia.dmg"; do echo x > "$HOME/Downloads/$z"; done
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/Permisos.app
@@ -25,7 +25,3 @@ swiftc /tmp/ab.swift -o /tmp/ab
 for d in /Applications "$HOME/Applications"; do cp /tmp/ab "$d/Doble.app/Contents/MacOS/x"; codesign -f -s - "$d/Doble.app"; done
 cp -R /Applications/Doble.app /Applications/Tercera.app
 o() { local t=$SECONDS; perl -e 'alarm 45; exec @ARGV' osascript -e "$1" 2>&1 || true; echo "   ($((SECONDS-t)) s) $1"; }
-o 'tell application "System Events" to get the name of every login item'
-o 'tell application "System Events" to make login item at end with properties {path:"/Applications/Tercera.app", hidden:false}'
-o 'tell application "System Events" to get {name, path} of every login item'
-o 'tell application "System Events" to count login items'
