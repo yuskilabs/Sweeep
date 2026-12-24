@@ -627,16 +627,18 @@ enum ItemsInicio {
     static func listar() -> [(nombre: String, ruta: String)]? {
         let script = """
         set out to ""
-        tell application "System Events"
-            repeat with li in every login item
-                set p to ""
-                try
-                    set p to path of li
-                end try
-                if p is missing value then set p to ""
-                set out to out & (name of li) & tab & p & linefeed
-            end repeat
-        end tell
+        with timeout of 30 seconds
+            tell application "System Events"
+                repeat with li in every login item
+                    set p to ""
+                    try
+                        set p to path of li
+                    end try
+                    if p is missing value then set p to ""
+                    set out to out & (name of li) & tab & p & linefeed
+                end repeat
+            end tell
+        end timeout
         return out
         """
         let (c, out) = Buscador.ejecutar("/usr/bin/osascript", ["-e", script])
@@ -649,27 +651,28 @@ enum ItemsInicio {
 
     /// Quita el que tiene ese nombre y esa ruta: puede haber otro con el mismo nombre.
     static func borrar(_ nombre: String, ruta: String) -> Bool {
+        func q(_ s: String) -> String { "\"" + s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\"" }
         let script = """
-        on run {n, r}
+        with timeout of 30 seconds
             tell application "System Events"
-                repeat with i from (count login items) to 1 by -1
-                    if name of login item i is n then
-                        set p to ""
-                        try
-                            set p to path of login item i
-                        end try
-                        if p is missing value then set p to ""
-                        if p is r then
-                            delete login item i
-                            return "OK"
-                        end if
+                set i to 0
+                repeat with li in every login item
+                    set i to i + 1
+                    set p to ""
+                    try
+                        set p to path of li
+                    end try
+                    if p is missing value then set p to ""
+                    if (name of li) is \(q(nombre)) and p is \(q(ruta)) then
+                        delete login item i
+                        return "OK"
                     end if
                 end repeat
             end tell
-            return "NO"
-        end run
+        end timeout
+        return "NO"
         """
-        let (c, out) = Buscador.ejecutar("/usr/bin/osascript", ["-e", script, nombre, ruta])
+        let (c, out) = Buscador.ejecutar("/usr/bin/osascript", ["-e", script])
         return c == 0 && out.hasPrefix("OK")
     }
 

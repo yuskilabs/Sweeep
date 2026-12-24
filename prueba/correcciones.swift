@@ -72,7 +72,7 @@ arrancar {
     let e = s.historial.last!
     ok(!fm.fileExists(atPath: prot) && !fm.fileExists(atPath: datos) && e.destinos?[prot] != nil && (e.inodos?.count ?? 0) == e.destinos?.count, "5 con contraseña se mueve, y se guarda su número")
     // 15
-    let r15 = Admin.simulado!("printf 'a\\'b \"c\" %s\\n' \"$(id -u)\"\n[[ x == x ]] && echo 'ñ $HOME'\n"); ok(r15.0 == "a'b \"c\" 0\nñ $HOME\n" || r15.0 == "a'b \"c\" 0\nñ $HOME", "15 script por la tubería: \(r15)")
+    let r15 = Admin.simulado!("printf 'a'\\''b \"c\" %s\\n' \"$(id -u)\"\n[[ x == x ]] && echo 'ñ $HOME'\n"); ok(r15.0 == "a'b \"c\" 0\nñ $HOME\n" || r15.0 == "a'b \"c\" 0\nñ $HOME", "15 script por la tubería: \(r15)")
     ok((try? fm.contentsOfDirectory(atPath: AS + "Sweeep").filter { $0.hasPrefix("admin-") })?.isEmpty != false, "15 sin archivos de script")
     // 13
     let papelera = e.destinos![AS + "com.prueba.protegida"]!
@@ -106,10 +106,11 @@ arrancar {
     let otro = Store(); ok(otro.historial.isEmpty && ((try? fm.contentsOfDirectory(atPath: AS + "Sweeep")) ?? []).contains { $0.hasPrefix("historial-ilegible") }, "17 el ilegible se aparta")
     try? bueno?.write(to: h)
     // 18
-    let copia = Process(); copia.executableURL = URL(fileURLWithPath: casa + "/Applications/Doble.app/Contents/MacOS/x"); copia.arguments = ["60"]; try? copia.run(); await esperar(1)
+    print("  ", Buscador.ejecutar("/usr/bin/open", ["-n", casa + "/Applications/Doble.app"])); await esperar(4)
     let doble = Apps.info(URL(fileURLWithPath: "/Applications/Doble.app"))!
     print("   procesos con ese ID:", NSRunningApplication.runningApplications(withBundleIdentifier: "com.prueba.doble").map { $0.bundleURL?.path ?? "-" })
-    ok(Borrador.abiertas(doble).isEmpty, "18 no cierra la otra copia"); copia.terminate()
+    ok(Borrador.abiertas(doble).isEmpty, "18 no cierra la otra copia")
+    let otra = Apps.info(URL(fileURLWithPath: casa + "/Applications/Doble.app"))!; ok(Borrador.abiertas(otra).count == 1, "18 la suya sí la ve"); Borrador.abiertas(otra).forEach { $0.forceTerminate() }
     // 19
     ok(Llavero.valor("\"acct\"<blob>=0x4A6F73C3A9  \"Jos\\303\\251\"") == "José" && Llavero.valor("\"acct\"<blob>=\"ana\"") == "ana" && Llavero.valor("\"acct\"<blob>=<NULL>") == "", "19 cuentas del llavero")
     let k = "/usr/bin/security"
@@ -121,6 +122,7 @@ arrancar {
     if li != nil {
         for d in ["/Applications", casa + "/Applications"] { print("  ", Buscador.ejecutar("/usr/bin/osascript", ["-e", "tell application \"System Events\" to make login item at end with properties {path:\"\(d)/Doble.app\", hidden:false}"])) }
         print("  ", ItemsInicio.listar() ?? [])
+        let t1 = Date(); defer { print("   tiempo", Date().timeIntervalSince(t1)) }
         let bien = ItemsInicio.borrar("Doble", ruta: casa + "/Applications/Doble.app"), quedan = ItemsInicio.listar() ?? []
         print("  ", bien, quedan); ok(bien && quedan.contains { $0.ruta == "/Applications/Doble.app" } && !quedan.contains { $0.ruta.hasPrefix(casa) }, "19 quita el ítem de su ruta")
         ok(!ItemsInicio.borrar("Doble", ruta: "/otra"), "19 si la ruta no coincide, no quita")

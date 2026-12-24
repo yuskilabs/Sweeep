@@ -1,6 +1,6 @@
 # Sweeep: estado del proyecto
 
-Última actualización: 23/12/2026 · versión: **3.0.1**
+Última actualización: 24/12/2026 · versión: **3.1**
 
 ## Qué es
 
@@ -14,7 +14,7 @@ Desinstalador para macOS de Alejandro (antes **SinRastro**; renombrado en la 2.0
 ## Flujo de trabajo (cómo se compila y se entrega)
 
 1. Se sube el cambio a `main`. GitHub Actions (`.github/workflows/compilar.yml`, en `macos-26-intel` porque los Mac arm64 de GitHub se quedaban sin máquina; el resultado sigue siendo arm64) compila con `build.sh` (app + extensión Finder Sync), firma con el certificado estable y publica `Sweeep_vX.Y.Z.zip` en la rama **`app`**.
-2. El registro de compilación se publica en la rama **`registro`** (`build.log` y `ESTADO.txt` con éxito o fallo). Es la única forma de ver errores: desde la sesión de Claude no se pueden descargar los artefactos de Actions ni hay `gh` autenticado. El estado del run se consulta con la API pública: `curl -s https://api.github.com/repos/yuskilabs/SinRastro/actions/runs?per_page=1`.
+2. El registro de compilación se publica en la rama **`registro`** (`build.log` y `ESTADO.txt` con éxito o fallo). El estado del run se consulta con la API pública: `curl -s https://api.github.com/repos/yuskilabs/SinRastro/actions/runs?per_page=1`.
 3. Entrega: `git clone --depth 1 -b app https://github.com/yuskilabs/SinRastro` y **mandar el zip por el chat**, con la versión en el nombre. No se usa la carpeta de Descargas ni los `.command`.
 4. Desde la 2.6 la app se actualiza desde la rama `app` (`VERSION.txt` + zip), así que **no cambiar el nombre del zip, el de la app ni el formato de `VERSION.txt`** («Sweeep vX.Y · …»). Si cambia el certificado, las versiones instaladas rechazarán la nueva y habrá que instalarla a mano. A mano: el usuario descomprime y sustituye la app en Aplicaciones. Si Gatekeeper lo pide, «Abrir igualmente». El Acceso total al disco se conserva entre versiones gracias a la firma estable.
 
@@ -49,20 +49,24 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 - Los restos dudosos van **marcados** por defecto. Solo se desmarca lo compartido con otra app instalada, lo de iCloud y lo informativo.
 - Nada de `@State` ni macros (`@Observable`, `#Preview`): en el Mac del usuario falló el plugin de macros con BrilloSolar. Todo el estado va en ObservableObject.
 - Administrador: `Admin.ejecutar` pide permiso una sola vez por sesión con Authorization Services (diálogo del sistema, admite Touch ID si macOS lo ofrece) y deja un bash de root abierto por una tubería solo con Sweeep (`AuthorizationExecuteWithPrivileges` por dlsym, arrancado con `zsh -p -c 'UID=0 && exec /bin/bash'`). Si no está disponible, vuelve a `do shell script … with administrator privileges`. Pedirlo «una vez para siempre» exigiría un helper privilegiado (necesita Developer ID de Apple) o guardar la contraseña: descartado de momento.
+- El script de administrador va por la tubería (`Admin.orden`), nunca a un archivo del usuario. Si se cancela la contraseña al mirar la Librería de root, no se vuelve a pedir hasta que se busque otra vez, y sale el aviso «No se ha mirado en la Librería de root».
+- Orden al borrar (`Borrador.borrar`): contraseña si la app la necesita, permisos de privacidad (`tccutil` deja de reconocer la app en cuanto se mueve), la app y, solo si se ha movido, el resto. Si se cancela, no se toca nada.
+- Lo compartido se decide con la lista de apps entera y con su firma leída (`Apps.completar` guarda el resultado), y cuentan también las apps de discos desconectados (`Apps.noDisponibles`). Un resto compartido lo sigue siendo aunque otra fuente lo dé por seguro.
+- Lo que forma parte de macOS (disco de solo lectura) y Sweeep misma no se analizan (`Apps.motivoIntocable`). Las apps de Apple de la App Store sí se pueden desinstalar; sus grupos `group.com.apple.*` salen compartidos.
 - Huérfanos: solo identificadores con forma de Bundle ID (o contenedores «TEAMID.…» de desarrolladores sin apps instaladas) cuyo fabricante no tiene ninguna app ni paquete instalado. Agentes de launchd solo si su programa ya no existe. Protegidos: Apple, Atajos (`is.workflow.*`), Java y cachés de librerías internas (Branch, PLCrashReporter, Crashlytics…).
 - La marca va en la barra lateral, no en la barra de título (macOS 26 la mete en una píldora). Desde la 2.1, réplica del logo que dio el usuario: remolino redondo de seis medias lunas (arcos de circunferencia descentrados, exteriores turquesa→azul encima de las interiores azul oscuro→azul) + «Sw» y «p» en Baloo 2 Medium (más fina que la Bold, a petición suya) y las tres «e» como un solo trazo enlazado tipo manuscrito con degradado azul oscuro `#1F47D6` → azul `#0A84FF` → turquesa `#2FB3C8`. El remolino no lleva recuadro y vale para claro y oscuro.
 - Color de acento de la interfaz: azul `#0A84FF` (`Color.turquesa`, nombre heredado). Icono: recuadro **claro** (`#FFFFFF`→`#E8E9EE`) con el remolino (el usuario lo quiere claro por defecto). El menú del Finder sigue cambiando claro/oscuro según el modo.
 - Nombre: «Sweep» está muy usado por otros limpiadores de Mac; «Sweeep» (tres e) estaba prácticamente libre.
 - Menú del Finder: una sola entrada «Sweeep» con el logo y submenú Desinstalar / Restablecer (extensión Finder Sync; se activa o desactiva en Ajustes con `pluginkit`). El icono del menú es el de la app (con recuadro) a 18 pt, en versión clara u oscura según el modo, con una marca simplificada para tamaños pequeños (`Resources/MenuClaro.png` / `MenuOscuro.png`).
 
-## Funciones actuales (3.0.1)
+## Funciones actuales (3.1)
 
 - Actualización de Sweeep (2.6): mira `raw.githubusercontent.com/yuskilabs/Sweeep/app/VERSION.txt` al abrir (como mucho una vez al día si se queda abierta; ajuste `buscarActualizaciones`). Aviso al pie de la barra lateral, sección en Ajustes y entrada en el menú Sweeep. Nada se instala sin pulsar. La nueva debe cumplir el requisito de firma de la instalada (identificador + certificado). La anterior va a la Papelera; si algo falla se devuelve. La descarga no lleva cuarentena, así que no sale «Abrir igualmente». GitHub guarda en caché esos archivos unos 5 minutos.
 - Desinstalar y Restablecer (borra datos y ajustes; deja la app), para una o varias apps.
 - Búsqueda en la Librería del usuario y del sistema, `/private/var/folders`, `/Users/Shared`, recibos .pkg, enlaces de terminal, iCloud Drive (sin marcar), permisos TCC, fichas de Homebrew, extensiones del sistema/red y VPN (informativas) y Librería de root (opcional, con contraseña).
 - Agentes de arranque detenidos con `launchctl bootout`. Reinicio de `cfprefsd` tras borrar preferencias. Quitar del Dock.
 - Huérfanos: archivos, permisos de privacidad e ítems de inicio.
-- Limpieza (pestaña propia, `Sources/Limpieza.swift`): cachés de `~/Library/Caches` y de los contenedores, registros de `~/Library/Logs` e informes de fallos, e instaladores (.dmg/.pkg, y comprimidos con nombre de una app instalada) en Descargas. Solo cachés/registros de apps instaladas (por Bundle ID o nombre) o de su fabricante (carpeta compartida, p. ej. «Google»: sale como Compartido y sin marcar); nada de Apple, de librerías (Sentry, Crashlytics, CCTClearcutLogger…) ni de apps desinstaladas (eso es Huérfanos). Tres bloques (Instaladores, Cachés, Registros e Informes de fallos) con icono y nombre de la app. Lo de apps abiertas y los instaladores sin app («Revisar») salen sin marcar. Mínimo 512 KB por elemento.
+- Limpieza (pestaña propia, `Sources/Limpieza.swift`): cachés de `~/Library/Caches` y de los contenedores, registros de `~/Library/Logs` e informes de fallos, e instaladores (.dmg/.pkg, y comprimidos con nombre de una app instalada) en Descargas. El nombre de la app tiene que ser palabra completa y, en los comprimidos, seguir solo versión, procesador o palabras de instalador (`pareceInstalador`); si no, sale «Revisar» sin marcar. Solo cachés/registros de apps instaladas (por Bundle ID o nombre) o de su fabricante (carpeta compartida, p. ej. «Google»: sale como Compartido y sin marcar); nada de Apple, de librerías (Sentry, Crashlytics, CCTClearcutLogger…) ni de apps desinstaladas (eso es Huérfanos). Tres bloques (Instaladores, Cachés, Registros e Informes de fallos) con icono y nombre de la app. Los adjuntos de Mail, las copias del iPhone y los instaladores «Revisar» salen sin marcar; lo de apps abiertas sale marcado. Mínimo 512 KB por elemento.
 - Homebrew: si la app es un cask instalado (Caskroom), resto «Quitar también de Homebrew»: su carpeta del Caskroom va a la Papelera como lo demás (desde la 2.5.2; antes se ejecutaba `brew uninstall`).
 - Permisos delicados (Accesibilidad, Grabación de pantalla, Acceso total, etc.) se muestran aparte, solo informativos, con botón a su panel de Ajustes.
 - Historial con «Devolver a su sitio». Exclusiones. Lista ordenable por nombre, tamaño o último uso.
@@ -91,6 +95,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 
 ## Historial
 
+- 3.1: 27 correcciones de una auditoría de todo el código. Graves: (1) una app abierta desde el menú del Finder con Sweeep cerrado se comparaba con una lista vacía y marcaba lo que comparte con otras; (2) las carpetas `rmdir` de las fichas de Homebrew («Google» entera) se movían con lo de dentro. Medios: apps de macOS y Sweeep protegidas también al arrastrarlas; instaladores por palabra completa; cancelar la contraseña ya no deja la app sin sus datos; cerrar Sweeep a mitad de un borrado espera a terminar y guarda el Historial; permisos antes de mover la app; apps de discos desconectados; aviso de iCloud en Espacio, Duplicados e instaladores; adjuntos de Mail sin marcar; agentes sin ruta absoluta (`python3 guion.py`); la confirmación separa lo que no se puede devolver. Leves: Historial con número de archivo (`inodos`), atómico y con copia del ilegible; discos desconectados en Huérfanos y Arranque; script de administrador sin archivo; fichas de Homebrew con el mismo nombre de app (`Homebrew.elegir`); copias repetidas en el Dock y al cerrar; ítems de inicio por nombre y ruta; llavero sin cuenta; Espacio sale de la carpeta movida; dueño de los agentes por identificador completo; avisos cuando falta la contraseña o el permiso de Automatización; rutas en el Historial de Limpieza; textos del filtro y de Limpieza; ⌘R mientras se leen las apps.
 - 3.0.1: en Actualizaciones, las apps que vienen de Homebrew llevan «Ir a su web» y «Abrir la app» (algunas se actualizan solas con un sistema que Sweeep no reconoce).
 - 3.0: pestaña **Resumen** («Revisar todo»: lanza Limpieza, Huérfanos, Arranque y Actualizaciones a la vez y suma lo liberable) y **Duplicados** dentro de Espacio, comparados por contenido.
 - 2.9: pestaña **Actualizaciones**: qué apps tienen una versión nueva según la App Store, su autor (Sparkle) o Homebrew. Solo avisa.
@@ -124,6 +129,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 
 ## Pendiente de comprobar en el Mac
 
+- 3.1: con la contraseña de verdad (en GitHub se simula): cancelar al desinstalar una app del sistema y Librería de root. Desinstalar desde el menú del Finder con Sweeep cerrado.
 - 3.0: Resumen y Duplicados con los archivos reales del usuario.
 - 2.9: falsos avisos en Actualizaciones (versiones que Homebrew escribe de otra forma).
 - 2.8: reparar iconos y Spotlight (piden contraseña; en GitHub solo se probaron las órdenes, sin el diálogo). Que Limpieza no proponga nada que se eche en falta.
@@ -163,7 +169,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 
 - Descartadas tras comparar con CleanMyMac, OnyX, DaisyDisk, GrandPerspective, Stats, Mole y MacCleaner Pro (23/12): liberar RAM, reparar permisos, quitar idiomas o código Intel, trituradora, vaciar papeleras, antivirus, monitor en la barra de menús, limpiar nube, correo o pestañas y ajustes ocultos. Se copian ideas, no código (Mole es GPL; Pearcleaner lleva Commons Clause).
 
-- Pruebas en un Mac de GitHub con capturas: rama `claude/project-thread-72t0vx`, carpeta `prueba/`.
+- Pruebas en un Mac de GitHub con capturas: rama `claude/project-thread-72t0vx`, carpeta `prueba/`. Las de la 3.1 (`correcciones.swift`, más las anteriores), en `claude/project-thread-724u2v`. No fusionarlas con `main`.
 
 - Descartadas de momento (20/12): vigilar la Papelera, exportar informe («Copiar lista» hecho en la 2.3), comando de terminal `sinrastro` (solo si lo pide para BetterTouchTool/Atajos).
 
