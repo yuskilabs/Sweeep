@@ -88,6 +88,7 @@ final class CopiasStore: ObservableObject {
             if self.luegoBorrar {
                 // La copia ya está comprobada: ahora sí, si sigue marcado lo mismo que se confirmó.
                 if self.previsto == self.store.previsto {
+                    self.fase = .midiendo       // si no, seguiría ocupado y no dejaría abrir otra copia
                     self.abierta = false
                     self.store.borrarConfirmado()
                     return
