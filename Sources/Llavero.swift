@@ -33,6 +33,12 @@ enum Llavero {
 
     /// `"svce"<blob>="com.app.algo"` → `com.app.algo`
     static func valor(_ l: String) -> String {
+        // Lo que no es ASCII sale en hexadecimal: `"acct"<blob>=0x4A6F73C3A9  "Jos\303\251"`
+        if let h = l.range(of: "=0x") {
+            let hex = Array(l[h.upperBound...].prefix { $0.isHexDigit })
+            let bytes = stride(from: 0, to: hex.count - 1, by: 2).compactMap { UInt8(String(hex[$0...$0 + 1]), radix: 16) }
+            return String(bytes: bytes, encoding: .utf8) ?? ""
+        }
         guard let i = l.range(of: "=\"") ?? l.range(of: "= \"") else {
             if let j = l.range(of: ":") { return l[j.upperBound...].trimmingCharacters(in: .whitespaces) }
             return ""
@@ -62,6 +68,11 @@ enum Llavero {
         guard let k = r.llavero, k.count == 2 else { return false }
         var args = ["delete-generic-password", "-s", k[0]]
         if !k[1].isEmpty { args += ["-a", k[1]] }
+        else if entradas().filter({ $0.clase == "genp" && $0.servicio == k[0] }).count != 1 {
+            // Sin la cuenta, `security` quitaría la primera que encuentre, que puede ser otra.
+            Log.write("llavero: \(k[0]) no tiene cuenta y hay varias entradas iguales; no se toca")
+            return false
+        }
         let ok = Buscador.ejecutar("/usr/bin/security", args).0 == 0
         Log.write("llavero: borrar \(k[0]) / \(k[1]): \(ok ? "ok" : "error")")
         return ok

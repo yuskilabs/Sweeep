@@ -112,6 +112,7 @@ struct Resto: Identifiable, Hashable {
     var soloInfo = false         // se enseña pero no se borra (extensiones del sistema, VPN)
     var ajustesURL: String?      // panel de Ajustes relacionado
     var itemInicio: String?      // nombre de un ítem de inicio («Abrir al iniciar sesión»)
+    var rutaItem = ""            // su ruta, tal como la da macOS: puede haber dos con el mismo nombre
     var deRoot = false           // en /private/var/root: solo se ve y se borra con contraseña
     var icono: String?           // ruta de una app cuyo icono se muestra en la fila (Limpieza)
     var etiqueta: String?        // texto de la insignia en lugar del nivel de confianza
@@ -190,6 +191,9 @@ struct EntradaHistorial: Codable, Identifiable {
     let bytes: Int64
     var destinos: [String: String]?   // ruta original → ruta en la Papelera
     var restaurado: Bool?
+    var inodos: [String: UInt64]?     // ruta original → número del archivo, para no confundirlo con otro del mismo nombre
+    var puestos: [String]?            // al restaurar una copia: lo que se colocó en su lugar, y hay que apartar para volver atrás
+    var bundleID: String?             // de esa app, para cerrarla antes
 }
 
 // MARK: - Formatos

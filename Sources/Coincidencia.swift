@@ -177,6 +177,8 @@ enum Coincidencia {
     /// Igual, pero descarta lo que pertenece mejor a otra app instalada y marca lo compartido.
     static func evaluar(_ nombreArchivo: String, _ h: Huella, _ otras: [Huella], informes: Bool) -> ResultadoCoincidencia? {
         guard var r = evaluar(nombreArchivo, h, informes: informes) else { return nil }
+        // Los grupos de Apple los usa también macOS, aunque ninguna otra app de la lista los declare.
+        if r.tipo == .grupo && nombreArchivo.lowercased().contains("group.com.apple.") { r.compartido = true }
         for o in otras {
             guard let ro = evaluar(nombreArchivo, o, informes: informes) else { continue }
             if ro.rango > r.rango { return nil }

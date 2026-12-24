@@ -76,6 +76,7 @@ enum OtrosSitios {
                           motivo: "Apunta a un programa que ya no existe: \(prog)")
             r.titulo = "\(p.nombre) (\(p.navegador))"
             r.dueno = p.nombre.lowercased()
+            if let d = Buscador.discoAusente(prog) { r.aviso = "El programa está en el disco «\(d)», que ahora no está conectado" }
             return r
         }
     }

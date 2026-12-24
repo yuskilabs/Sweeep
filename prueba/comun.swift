@@ -24,7 +24,8 @@ func arrancar(oscuro: Bool = true, _ pruebas: @escaping @MainActor () async -> V
     }
     SweeepApp.main()
 }
-@MainActor func captura(_ nombre: String) async {
+@MainActor func captura(_ nombre: String, hoja: Bool = false) async {
+    let ventana: NSWindow = hoja ? (ventana.attachedSheet ?? ventana) : ventana
     print("capturando \(nombre)")
     await esperar(1)
     let png = "/tmp/\(nombre).png", jpg = "/tmp/\(nombre).jpg"

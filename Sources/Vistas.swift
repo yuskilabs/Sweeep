@@ -73,10 +73,17 @@ struct ContentView: View {
                             titleVisibility: .visible) {
             Button(store.accion == .restablecer && store.modo == .apps ? "Restablecer" : "Mover a la Papelera",
                    role: .destructive) { store.borrarConfirmado() }
+            if store.ofrecerCopia {
+                // La hoja no puede salir hasta que se cierre este aviso.
+                Button("Guardar antes una copia…") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { CopiasStore.shared.prepararGuardar(luegoBorrar: true) }
+                }
+            }
             Button("Cancelar", role: .cancel) {}
         } message: {
             Text(store.textoConfirmacion)
         }
+        .modifier(HojaCopias())
         .alert(store.mensaje?.titulo ?? "",
                isPresented: Binding(get: { store.mensaje != nil }, set: { if !$0 { store.mensaje = nil } })) {
             Button("Aceptar") { store.mensaje = nil }
@@ -440,6 +447,11 @@ struct Cabecera: View {
                             Button { NSWorkspace.shared.activateFileViewerSelecting([app.url]) } label: {
                                 Label("Mostrar", systemImage: "magnifyingglass")
                             }
+                            Button { CopiasStore.shared.prepararGuardar() } label: {
+                                Label("Guardar copia…", systemImage: "archivebox")
+                            }
+                            .disabled(!store.sePuedeCopiar)
+                            .help("Guarda sus ajustes y datos en un archivo para restaurarlos más adelante")
                         }
                         Button { store.reanalizar() } label: {
                             Label("Volver a buscar", systemImage: "arrow.clockwise")
@@ -552,6 +564,9 @@ struct Bienvenida: View {
                 }
                 .buttonStyle(.link)
             }
+            Button { CopiasStore.shared.elegirCopia() } label: { Label("Restaurar una copia de seguridad…", systemImage: "archivebox") }
+                .buttonStyle(.link)
+                .padding(.top, 6)
             Spacer()
         }
         .padding()
@@ -1014,7 +1029,7 @@ struct VistaLimpieza: View {
                     Spacer()
                     Image(systemName: "sparkles").font(.system(size: 46)).foregroundStyle(.secondary)
                     Text("Pulsa «Buscar» para ver cuánto espacio puedes recuperar.").foregroundStyle(.secondary)
-                    Text("Las cachés se vuelven a crear solas cuando la app las necesita. Las de apps abiertas y los instaladores de apps que no encuentro salen sin marcar.")
+                    Text("Las cachés se vuelven a crear solas cuando la app las necesita. Las copias del iPhone, los adjuntos de Mail y los instaladores que no reconozco salen sin marcar.")
                         .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 440)
                     Spacer()
                 }
@@ -1079,7 +1094,7 @@ struct FilaHistorial: View {
         let e = entrada
         let restaurable = store.sePuedeRestaurar(e)
         return DisclosureGroup {
-            ForEach(e.elementos, id: \.self) { p in
+            ForEach(Array(e.elementos.enumerated()), id: \.offset) { _, p in
                 Text(p.hasPrefix("/") ? Formato.ruta(URL(fileURLWithPath: p)) : p)
                     .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
             }
@@ -1090,7 +1105,7 @@ struct FilaHistorial: View {
                     Text(Formato.fecha.string(from: e.fecha)).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Text("\(e.elementos.count) elementos · \(Formato.tamano(e.bytes))")
+                Text("\(e.elementos.count) \(e.elementos.count == 1 ? "elemento" : "elementos") · \(Formato.tamano(e.bytes))")
                     .monospacedDigit().foregroundStyle(.secondary)
                 if e.restaurado == true {
                     Label("Devuelto", systemImage: "checkmark.circle.fill")
@@ -1143,6 +1158,16 @@ struct VistaArranque: View {
             }
             .padding(16)
             Divider()
+            if store.arranqueSinItems && !store.buscandoArranque {
+                HStack {
+                    Label(ItemsInicio.sinPermiso, systemImage: "exclamationmark.triangle").font(.callout)
+                    Spacer()
+                    Button("Abrir Ajustes") { if let u = URL(string: ItemsInicio.ajustesPermiso) { NSWorkspace.shared.open(u) } }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                Divider()
+            }
             if store.buscandoArranque || !store.arranqueBuscado {
                 Spacer()
                 ProgressView("Buscando agentes, servicios e ítems de inicio…")
