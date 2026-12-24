@@ -4,18 +4,18 @@
 
 ## Qué es
 
-Desinstalador para macOS de Alejandro (antes **SinRastro**; renombrado en la 2.0) (marca **yuskilabs**), al estilo de AppCleaner/Pearcleaner pero más completo en la detección. Swift + SwiftUI, sin Xcode, compilado en GitHub Actions. Todo va a la Papelera. No se queda en segundo plano ni vigila la Papelera.
+Desinstalador para macOS de Alejandro (marca **yuskilabs**), al estilo de AppCleaner/Pearcleaner pero más completo en la detección. Swift + SwiftUI, sin Xcode, compilado en GitHub Actions. Todo va a la Papelera. No se queda en segundo plano ni vigila la Papelera.
 
-- Repositorio: `yuskilabs/SinRastro` (público; el usuario lo renombrará a `yuskilabs/Sweeep`, GitHub redirige los enlaces antiguos). Identificador: `com.yuskilabs.sweeep`. Extensión del Finder: `com.yuskilabs.sweeep.finder`. Enlaces `sweeep://`.
-- Hasta la 1.6 era SinRastro (`com.yuskilabs.sinrastro`). `Sources/Migracion.swift` trae una vez sus ajustes, exclusiones e historial. SinRastro no está excluido: Sweeep puede encontrar y borrar sus restos.
+- Repositorio: `yuskilabs/Sweeep` (público). Identificador: `com.yuskilabs.sweeep`. Extensión del Finder: `com.yuskilabs.sweeep.finder`. Enlaces `sweeep://`.
+- Hasta la 1.6 la app tenía otro nombre e identificador. `Sources/Migracion.swift` trae una vez sus ajustes, exclusiones e historial. El usuario no quiere ver el nombre antiguo en la documentación (24/12).
 - Mac del usuario: Apple Silicon, **macOS 27.3**.
 - Interfaz en español.
 
 ## Flujo de trabajo (cómo se compila y se entrega)
 
 1. Se sube el cambio a `main`. GitHub Actions (`.github/workflows/compilar.yml`, en `macos-26-intel` porque los Mac arm64 de GitHub se quedaban sin máquina; el resultado sigue siendo arm64) compila con `build.sh` (app + extensión Finder Sync), firma con el certificado estable y publica `Sweeep_vX.Y.Z.zip` en la rama **`app`**.
-2. El registro de compilación se publica en la rama **`registro`** (`build.log` y `ESTADO.txt` con éxito o fallo). El estado del run se consulta con la API pública: `curl -s https://api.github.com/repos/yuskilabs/SinRastro/actions/runs?per_page=1`.
-3. Entrega: `git clone --depth 1 -b app https://github.com/yuskilabs/SinRastro` y **mandar el zip por el chat**, con la versión en el nombre. No se usa la carpeta de Descargas ni los `.command`.
+2. El registro de compilación se publica en la rama **`registro`** (`build.log` y `ESTADO.txt` con éxito o fallo). El estado del run se consulta con la API pública: `curl -s https://api.github.com/repos/yuskilabs/Sweeep/actions/runs?per_page=1`.
+3. Entrega: `git clone --depth 1 -b app https://github.com/yuskilabs/Sweeep` y **mandar el zip por el chat**, con la versión en el nombre. No se usa la carpeta de Descargas ni los `.command`.
 4. Desde la 2.6 la app se actualiza desde la rama `app` (`VERSION.txt` + zip), así que **no cambiar el nombre del zip, el de la app ni el formato de `VERSION.txt`** («Sweeep vX.Y · …»). Si cambia el certificado, las versiones instaladas rechazarán la nueva y habrá que instalarla a mano. A mano: el usuario descomprime y sustituye la app en Aplicaciones. Si Gatekeeper lo pide, «Abrir igualmente». El Acceso total al disco se conserva entre versiones gracias a la firma estable.
 
 Versiones: cambio muy pequeño → tercer número (1.2.1); mediano → segundo (1.3); muy grande → primero (2.0). Subir `CFBundleShortVersionString` y `CFBundleVersion` en `Info.plist` (la extensión copia la versión en `build.sh`). Actualizar también este archivo y el LÉEME en cada versión.
@@ -46,7 +46,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 - `Sources/Vistas.swift`: ficha de la app, listas de restos y las pestañas Huérfanos, Limpieza, Historial, Arranque y Extensiones.
 - `FinderExt/`: extensión Finder Sync (menú contextual).
 - `assets/draw_icon.py`: genera icono, remolino (`Logo.png`), logo con nombre claro/oscuro, iconos del menú del Finder y banner (Python + cairo). Fuente de la marca: Baloo 2 Medium (`assets/fonts/Baloo2-Medium.ttf`, licencia OFL), solo para generar las imágenes. Las «eee» son un trazo enlazado dibujado con curvas (`eee()`), con degradado. En la app la marca va como imagen (`SweeepClaro/Oscuro.png`).
-- `Sources/Migracion.swift`: migración única desde SinRastro.
+- `Sources/Migracion.swift`: migración única desde el nombre antiguo.
 
 ## Decisiones y preferencias del usuario
 
@@ -141,7 +141,7 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 - 2.1.2: permisos de privacidad de apps ya borradas pasan a ser aviso con botón a su panel de Ajustes: `tccutil` no los restablece («No such bundle identifier») y la TCC.db del sistema está protegida por SIP, así que antes parecía que se borraban y volvían a salir. El borrado como administrador ya no da por bueno un `tccutil` que falla.
 - 2.1.1: Huérfanos ya no confunde registros rotados del sistema (`/private/var/log/wifi.log.0.bz2`…) con identificadores de apps.
 - 2.1: marca rehecha como el logo del usuario: remolino más redondo, «eee» enlazadas en un solo trazo, Baloo 2 Medium e icono claro. La marca de la app pasa a ser imagen.
-- 2.0: **cambio de nombre a Sweeep**: identificador `com.yuskilabs.sweeep`, remolino nuevo, marca en Poppins con las tres «e» de colores, icono, banner y LÉEME nuevos, acento azul. Migra ajustes, exclusiones e historial de SinRastro. Hay que volver a dar Acceso total al disco y activar el menú del Finder.
+- 2.0: **cambio de nombre a Sweeep**: identificador `com.yuskilabs.sweeep`, remolino nuevo, marca en Poppins con las tres «e» de colores, icono, banner y LÉEME nuevos, acento azul. Migra ajustes, exclusiones e historial de la app anterior. Hay que volver a dar Acceso total al disco y activar el menú del Finder.
 - 1.6: Limpieza con copias del iPhone/iPad, adjuntos de Mail y botón «Arreglar Abrir con»; contraseñas del llavero de la app (sin marcar); aviso de «Permitir en segundo plano» huérfanos.
 - 1.5: ajuste «Forzar el cierre» (apagado por defecto; 5 s y fuerza), conexiones con extensiones de navegador (también en Huérfanos), archivos ocultos de la carpeta de usuario, Daemon Containers y nuevas ubicaciones tras comparar con Pearcleaner: Audio CLAP/MAS, Automator, CoreImage, Dictionaries, Mail/Bundles, Safari/Extensions, FileProvider, /Users/Shared/Library, /Library/Filesystems, SecurityAgentPlugins, DirectoryServices, Image Capture, plugins de Avid/Digidesign/Final Cut, /Library/Receipts, /private/var/log, /private/tmp, /etc/paths.d, manpaths.d, newsyslog.d y /usr/local/{etc,share,var,opt}.
 - 1.4.3: Limpieza ya no cierra apps: las abiertas salen marcadas con «Está abierta» y una explicación al pie (se limpian igual). Quitado «Cerrar y limpiar». Al desinstalar/restablecer, la app principal ya no se fuerza a cerrar (puede tener cambios sin guardar): si no se cierra en 15 s, no se toca nada suyo y se avisa; los procesos auxiliares sí se fuerzan.
@@ -166,10 +166,10 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 
 - 2.2: que las apps Intel salgan bien marcadas (y ninguna universal por error), el menú del filtro y el total al pie.
 
-- Probado 20/12 (2.1.x): restos de SinRastro bien detectados; Huérfanos limpio tras quitar los permisos huérfanos con `tccutil reset Accessibility/ListenEvent` (única forma sin desactivar SIP).
+- Probado 20/12 (2.1.x): restos de la app anterior bien detectados; Huérfanos limpio tras quitar los permisos huérfanos con `tccutil reset Accessibility/ListenEvent` (única forma sin desactivar SIP).
 
 - 2.1: marca en la barra lateral y Ajustes (imagen), icono claro en el Dock y Finder.
-- 2.0: que se migren ajustes e historial, que la marca (Poppins y «eee») se vea bien y alineada, icono y menú del Finder nuevos, y que Sweeep encuentre los restos del SinRastro viejo.
+- 2.0: que se migren ajustes e historial, que la marca (Poppins y «eee») se vea bien y alineada, icono y menú del Finder nuevos, y que Sweeep encuentre los restos de la app anterior.
 
 - 1.6: llavero (puede pedir permiso al borrar), «Abrir con», copias del iPhone, sfltool dumpbtm.
 - 1.5: que los archivos ocultos y las nuevas ubicaciones no den falsos positivos; conexiones de navegador; forzar cierre.
@@ -193,5 +193,5 @@ Certificado autofirmado de yuskilabs, el mismo que DayLux (antes BrilloSolar). D
 
 - Pruebas en un Mac de GitHub con capturas: rama `claude/project-thread-72t0vx`, carpeta `prueba/`. Las de la 3.1 (`correcciones.swift`, más las anteriores), en `claude/project-thread-724u2v`. No fusionarlas con `main`.
 
-- Descartadas de momento (20/12): vigilar la Papelera, exportar informe («Copiar lista» hecho en la 2.3), comando de terminal `sinrastro` (solo si lo pide para BetterTouchTool/Atajos).
+- Descartadas de momento (20/12): vigilar la Papelera, exportar informe («Copiar lista» hecho en la 2.3), comando de terminal (solo si lo pide para BetterTouchTool/Atajos).
 
