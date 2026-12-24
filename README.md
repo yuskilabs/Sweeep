@@ -4,7 +4,7 @@
 
 > Antes se llamaba **SinRastro**. La 2.0 trae sola tus ajustes, exclusiones e historial. Como el identificador es nuevo, hay que volver a dar el **Acceso total al disco** y activar el menú del Finder en Ajustes. Después puedes borrar SinRastro con el propio Sweeep, que también encuentra sus restos.
 
-Desinstalador sencillo para macOS. Borra una app y **todos** sus restos: contenedores, grupos de apps, agentes y servicios de arranque, preferencias, cachés, recibos de instalación y demás. También encuentra restos de apps que ya borraste.
+Desinstalador y limpiador sencillo para macOS. Borra una app y **todos** sus restos: contenedores, grupos de apps, agentes y servicios de arranque, preferencias, cachés, recibos de instalación y demás. También encuentra restos de apps que ya borraste.
 
 ## Qué hace
 
@@ -28,19 +28,35 @@ Desinstalador sencillo para macOS. Borra una app y **todos** sus restos: contene
 - **Copiar lista**: copia los restos como texto, con rutas, tamaños y lo que está marcado.
 - **Pestaña Arranque**: todo lo que se abre al iniciar sesión o se queda funcionando en segundo plano (ítems de inicio, agentes y servicios de otras apps), con su app. Cada uno tiene un interruptor para desactivarlo sin borrarlo, la lupa para verlo en el Finder y la papelera. Avisa de los que apuntan a un programa que ya no existe. También enseña los **perfiles de configuración** instalados, con un botón a Ajustes.
 - **Pestaña Extensiones**: salvapantallas, paneles de Ajustes, complementos de internet, de audio, de Vista rápida y otros, con la app a la que pertenecen. Nada sale marcado. También enseña las extensiones de Chrome y similares, Firefox y Safari, que se quitan desde el propio navegador.
+- **Pestaña Espacio**: qué carpetas y archivos ocupan más, con barras, y los archivos grandes que llevas tiempo sin abrir. Nada sale marcado, y lo del sistema y los datos de las apps están protegidos.
+- **Limpieza**: cachés y registros de tus apps, de herramientas de desarrollo y de apps de IA (sin tocar tus conversaciones), instaladores olvidados y descargas a medias.
+- **Reparar**: rehace la lista de «Abrir con», los iconos, la Vista rápida o el índice de Spotlight.
+- **Avisa si una app borrada sigue en tu configuración** de la terminal o de los servidores MCP, con el número de línea.
+- **Pestaña Actualizaciones**: qué apps tienen una versión nueva y dónde actualizarlas. Solo avisa, y solo consulta cuando pulsas.
+- **Resumen**, la pantalla de inicio: con «Revisar» lanza todas las búsquedas de una vez y te dice cuánto puedes liberar, cómo se reparte el disco y qué hay en cada sección. No borra nada por su cuenta.
+- **Archivos duplicados** (en Espacio): los compara por contenido, aunque tengan otro nombre, y siempre conserva uno.
 - **Ficha de seguridad** de cada app: si Apple la ha verificado, quién la firma y qué permisos de privacidad tiene permitidos o denegados, con un clic para cambiarlos en Ajustes.
 - **Carpetas de apps**: además de Aplicaciones, puedes añadir otras carpetas o discos donde guardes apps.
 - **Tamaño real**: la lista se puede ordenar por «Con datos», que suma a la app lo que ocupan sus datos, contenedores y cachés.
 - **Atajos de teclado**: ⌘F busca una app, ⌘R vuelve a buscar y ⌘⌫ desinstala o mueve a la Papelera lo marcado (siempre con confirmación).
 - **Quita la app del Dock** al desinstalarla.
 - **Devolver a su sitio** desde el Historial, mientras siga en la Papelera.
+- **Copias de seguridad de una app**: guarda sus ajustes y datos en un solo archivo y restáuralos cuando quieras, también antes de desinstalarla. No incluye cachés, contraseñas del llavero ni permisos. Al restaurar, lo que hubiera va a la Papelera y se puede volver atrás desde el Historial. El archivo no va cifrado y puede llevar datos privados: guárdalo en un sitio seguro.
 - **Exclusiones**: carpetas o archivos que Sweeep no tocará nunca.
 - **Restos huérfanos**: archivos, permisos de privacidad e ítems de inicio de apps que ya no están instaladas.
 - **Historial** de lo que se ha movido a la Papelera.
-- **Se actualiza sola**: avisa cuando hay una versión nueva en GitHub y, con un clic, la descarga, comprueba que lleva la misma firma y vuelve a abrirse. La anterior va a la Papelera. El aviso se puede apagar en Ajustes.
+- **Se actualiza sola**: avisa cuando hay una versión nueva en GitHub y, con un clic, la descarga, comprueba que lleva la misma firma y vuelve a abrirse. La anterior va a la Papelera. El aviso sale en Resumen y en el menú, con lo que trae la versión nueva, y se puede apagar en Ajustes.
 - Puedes arrastrar una app a la ventana o al icono del Dock.
 
 No se queda en segundo plano ni vigila la Papelera: la abres cuando quieres desinstalar algo.
+
+## Cómo evita borrar de más
+
+- Lo que otra app también usa sale como **Compartido** y sin marcar, aunque esa app esté en un disco que ahora no está conectado.
+- Las apps de macOS no se pueden desinstalar ni restablecer.
+- Si la app necesita contraseña y la cancelas, no se toca nada.
+- Si algo está en iCloud, avisa antes de que desaparezca de todos tus dispositivos.
+- Lo que no pasa por la Papelera (contraseñas del llavero, permisos, recibos e ítems de inicio) se dice aparte en la confirmación.
 
 ## Requisitos
 
@@ -49,6 +65,8 @@ No se queda en segundo plano ni vigila la Papelera: la abres cuando quieres desi
 ## Permisos
 
 - **Acceso total al disco** (Ajustes del Sistema › Privacidad y seguridad): sin él no se pueden ver los contenedores ni los datos protegidos de otras apps. La app avisa y abre el panel.
+En Ajustes › Permisos puedes ver cuáles tiene ya Sweeep.
+
 - **Gestión de apps**: macOS puede pedirlo la primera vez que Sweeep mueve una app a la Papelera.
 
 ## Compilación

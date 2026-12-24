@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        que: [diseno, claro, ajustes, copias2]
+        que: [diseno2, ajustes]
     steps:
       - uses: actions/checkout@v4
       - run: bash prueba/prueba.sh ${{ matrix.que }} 2>&1

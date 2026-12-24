@@ -20,7 +20,7 @@ struct VistaResumen: View {
                 AvisoVersion()
                 principal
                 if esp.capacidad > 0 { disco }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 215), spacing: 14)], spacing: 14) { tarjetas }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 3), spacing: 14) { tarjetas }
             }
             .padding(.horizontal, Medidas.margen)
             .padding(.top, Medidas.arriba)
@@ -134,6 +134,7 @@ struct VistaResumen: View {
     }
 
     var huerfanos: String {
+        guard store.huerfanosBuscados else { return "Restos de apps que ya no están" }
         let n = store.huerfanos.filter { !$0.soloInfo }.count, i = store.huerfanos.count - n
         return (n == 1 ? "1 resto" : "\(n) restos") + " de apps borradas" + (i > 0 ? " · \(i) \(i == 1 ? "aviso" : "avisos")" : "")
     }

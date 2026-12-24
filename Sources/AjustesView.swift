@@ -94,7 +94,7 @@ struct AjustesView: View {
             }
             .padding(.horizontal, 10)
             .padding(.top, 52)      // deja sitio a los botones de la ventana
-            .frame(width: 212)
+            .frame(width: 226)
             .background(FondoLateral())
             Divider()
             VStack(alignment: .leading, spacing: 0) {
@@ -114,7 +114,6 @@ struct AjustesView: View {
         .animation(.easeOut(duration: 0.14), value: nav.seccion)
         .ignoresSafeArea()
         .toggleStyle(.switch)
-        .tint(.turquesa)
         .onAppear {
             ajustes.aplicarMenuFinder()
             ajustes.fechaHomebrew = Homebrew.fecha
@@ -184,7 +183,7 @@ struct Interruptor: View {
     }
 
     var body: some View {
-        FilaAjuste(titulo, detalle) { Toggle(titulo, isOn: $activo).labelsHidden() }
+        FilaAjuste(titulo, detalle) { Toggle(titulo, isOn: $activo).labelsHidden().tint(.turquesa) }
     }
 }
 
@@ -265,7 +264,7 @@ struct AjustesActualizaciones: View {
                     switch act.estado {
                     case .buscando, .instalando: ProgressView().controlSize(.small)
                     case .disponible(let v):
-                        Button("Actualizar") { act.instalar(v) }.buttonStyle(.borderedProminent).disabled(store.borrando)
+                        Button("Actualizar") { act.instalar(v) }.buttonStyle(.borderedProminent).tint(.turquesa).disabled(store.borrando)
                     default: Button("Buscar ahora") { act.buscar(manual: true) }
                     }
                 }
